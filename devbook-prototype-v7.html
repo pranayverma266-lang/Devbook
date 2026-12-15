@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DevBook · Developer Network</title>
+<meta name="claude:search" content="DevBook: a developer networking web app crafted at Stackforge Labs. Features 20 developer profiles, follow and followers, public profile pages with projects, community posts with hashtags, likes, comments, bookmarks, notifications, feed filters and sorting, a Ctrl+K command palette, settings for theme, accent, text size, motion and language (English and Hindi), and a guided walkthrough.">
+<style>
+  :root {
+    --a: #3b82f6; --b: #06b6d4;
+    --grad: linear-gradient(135deg, var(--a) 0%, var(--b) 100%);
+    --bg: #f4f7fb; --surface: #ffffff; --text: #0f172a; --muted: #64748b;
+    --danger: #ef4444; --ok: #22c55e; --border: #dbe4f0;
+    --shadow: 0 10px 30px rgba(15, 23, 42, .08);
+    --mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --fs: 16px;
+  }
+  :root[data-theme="dark"] { --bg: #050914; --surface: #0c1424; --text: #e2e8f0; --muted: #8b9bb4; --border: #1b2a44; --shadow: 0 10px 30px rgba(0,0,0,.5); }
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] { --bg: #050914; --surface: #0c1424; --text: #e2e8f0; --muted: #8b9bb4; --border: #1b2a44; --shadow: 0 10px 30px rgba(0,0,0,.5); }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 80px; }
+  body { margin: 0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; min-height: 100vh; overflow-x: hidden; font-size: var(--fs); }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background-image: linear-gradient(color-mix(in srgb, var(--a) 7%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--a) 7%, transparent) 1px, transparent 1px);
+    background-size: 40px 40px; mask-image: radial-gradient(ellipse at top, #000 20%, transparent 75%); }
+  .kick { font-family: var(--mono); font-size: 12px; color: var(--a); letter-spacing: .04em; }
+  .mono { font-family: var(--mono); }
+
+  /* intro */
+  #splash { position: fixed; inset: 0; z-index: 100; background: #050914; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #e2e8f0; transition: opacity .6s ease, visibility .6s; }
+  #splash.hide { opacity: 0; visibility: hidden; }
+  #splash svg { width: 150px; height: 150px; }
+  #splash .frame { fill: none; stroke: url(#sg); stroke-width: 3; stroke-dasharray: 520; stroke-dashoffset: 520; animation: draw 1.2s ease forwards; }
+  #splash .book { opacity: 0; animation: fadeIn .6s ease 1.2s forwards; }
+  #splash .word { margin-top: 18px; font-size: 28px; font-weight: 800; letter-spacing: .12em; opacity: 0; transform: translateY(10px); animation: fadeUp .7s ease 2.1s forwards; }
+  #splash .tag { margin-top: 6px; font-family: var(--mono); font-size: 13px; color: #7dd3fc; opacity: 0; animation: fadeUp .7s ease 2.6s forwards; }
+  #splash .by { margin-top: 16px; font-family: var(--mono); font-size: 13px; color: #94a3b8; opacity: 0; animation: fadeUp .7s ease 3.3s forwards; }
+  #splash .by b { color: #7dd3fc; font-weight: 600; }
+  #splash .bar { position: absolute; bottom: 0; left: 0; height: 3px; background: var(--grad); width: 0; animation: load 5s linear forwards; }
+  #splash .skip { position: absolute; bottom: 22px; font-family: var(--mono); font-size: 12px; color: #64748b; background: none; border: 0; cursor: pointer; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeIn { to { opacity: 1; } }
+  @keyframes load { to { width: 100%; } }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* header */
+  header { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .logo { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .logo svg { width: 36px; height: 36px; transition: transform .4s ease; }
+  .logo:hover svg { transform: translateY(-2px) rotate(-4deg); }
+  .logo .wm { font-weight: 800; font-size: 19px; letter-spacing: -.01em; }
+  .logo .wm span { color: var(--a); }
+  nav { display: flex; gap: 2px; flex-wrap: wrap; margin-left: auto; align-items: center; }
+  nav button { background: none; border: 0; color: var(--muted); padding: 8px 11px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 500; transition: color .2s, background .2s; }
+  nav button:hover { color: var(--text); background: color-mix(in srgb, var(--a) 10%, transparent); }
+  nav button.active { color: var(--a); background: color-mix(in srgb, var(--a) 14%, transparent); box-shadow: inset 0 -2px 0 var(--a); }
+  nav button.kbd { font-family: var(--mono); font-size: 12px; border: 1px solid var(--border); margin-left: 4px; }
+  .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; margin-left: 4px; font-family: var(--mono); }
+
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 16px 40px; }
+  .reveal { animation: revealUp .5s ease both; animation-delay: var(--d, 0ms); }
+  @keyframes revealUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  /* hero */
+  .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 24px; align-items: center; padding: 30px 8px 10px; }
+  .hero h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.12; margin: 8px 0 14px; letter-spacing: -.03em; }
+  .hero h1 .grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero .typed { font-family: var(--mono); color: var(--b); border-right: 3px solid var(--b); padding-right: 4px; animation: blink .8s steps(1) infinite; }
+  .hero p { font-size: 16px; color: var(--muted); max-width: 540px; margin: 0 0 22px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .term { background: #070d1b; border: 1px solid #1b2a44; border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; font-family: var(--mono); font-size: 13px; color: #cbd5e1; }
+  .term .bar { display: flex; gap: 6px; padding: 10px 12px; background: #0c1424; border-bottom: 1px solid #1b2a44; }
+  .term .bar i { width: 10px; height: 10px; border-radius: 50%; background: #334155; }
+  .term .bar i:nth-child(1) { background: #ef4444; } .term .bar i:nth-child(2) { background: #f59e0b; } .term .bar i:nth-child(3) { background: #22c55e; }
+  .term .body { padding: 16px; line-height: 1.9; }
+  .term .line { opacity: 0; animation: fadeIn .4s ease forwards; }
+  .term .prompt, .term .c1 { color: var(--b); }
+  .term .ok { color: #4ade80; }
+  .term .key { color: #93c5fd; }
+  .term .l1 { animation-delay: .3s; } .term .l2 { animation-delay: .9s; } .term .l3 { animation-delay: 1.5s; } .term .l4 { animation-delay: 2.1s; } .term .l5 { animation-delay: 2.7s; }
+  .caret { display: inline-block; width: 8px; height: 14px; background: var(--b); vertical-align: -2px; animation: blink .9s steps(1) infinite; }
+
+  .btn { position: relative; background: var(--grad); color: #fff; border: 0; padding: 9px 16px; border-radius: 9px; cursor: pointer; font: inherit; font-weight: 600; margin-top: 12px; box-shadow: 0 8px 20px color-mix(in srgb, var(--a) 30%, transparent); transition: transform .15s, box-shadow .2s, opacity .2s; }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:active { transform: scale(.97); }
+  .btn.ghost { background: var(--surface); color: var(--a); border: 1px solid var(--border); box-shadow: none; }
+  .btn.light { background: #fff; color: #0f172a; }
+  .btn.outline { background: transparent; color: var(--text); border: 1px solid var(--border); box-shadow: none; }
+  .btn.danger { background: linear-gradient(135deg, #ef4444, #f97316); box-shadow: 0 8px 20px rgba(239,68,68,.25); }
+  .btn.small { padding: 5px 11px; font-size: 13px; margin-top: 0; }
+  .btn.on { background: var(--grad); color: #fff; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; box-shadow: var(--shadow); position: relative; overflow: hidden; transition: transform .25s, border-color .25s; font-family: var(--mono); }
+  .stat:hover { transform: translateY(-3px); border-color: var(--a); }
+  .stat::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--grad); }
+  .stat b { display: block; font-size: 26px; font-weight: 700; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+  .feature { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; transition: transform .25s, border-color .25s; }
+  .feature:hover { transform: translateY(-3px); border-color: var(--a); }
+  .feature .ico { font-family: var(--mono); font-size: 13px; color: var(--a); margin-bottom: 8px; }
+  .feature h3 { margin: 0 0 4px; font-size: 15px; }
+  .feature p { margin: 0; font-size: 13px; color: var(--muted); }
+  .credit { margin-top: 26px; padding: 20px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .credit .brand { display: flex; align-items: center; gap: 12px; }
+  .credit .brand svg { width: 44px; height: 44px; }
+  .credit .grow { flex: 1; min-width: 200px; }
+  .team { color: var(--muted); font-family: var(--mono); font-size: 12px; margin-top: 4px; }
+  .team b { color: var(--b); font-weight: 600; }
+
+  /* cards & forms */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 14px; box-shadow: var(--shadow); transition: transform .25s, border-color .25s; position: relative; }
+  .card.hoverable:hover { border-color: color-mix(in srgb, var(--a) 50%, var(--border)); transform: translateY(-2px); }
+  .card.narrow { max-width: 440px; margin: 28px auto; }
+  .card.empty { text-align: center; color: var(--muted); }
+  .card.glow::before { content: ""; position: absolute; left: 20px; right: 20px; top: -1px; height: 2px; background: var(--grad); border-radius: 2px; }
+  h2 { font-size: 20px; margin: 0 0 12px; letter-spacing: -.01em; }
+  h3 { font-size: 16px; margin: 0; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; font-weight: 500; }
+  input, textarea, select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); color: var(--text); font: inherit; transition: border-color .2s, box-shadow .2s; }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--a); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 22%, transparent); }
+  textarea { min-height: 84px; resize: vertical; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 160px; }
+  .avatar { width: 42px; height: 42px; border-radius: 10px; background: var(--grad); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-family: var(--mono); font-weight: 700; flex-shrink: 0; font-size: 13px; }
+  .avatar.lg { width: 72px; height: 72px; font-size: 22px; border-radius: 16px; }
+  .tag { display: inline-block; font-family: var(--mono); background: color-mix(in srgb, var(--a) 12%, transparent); color: var(--a); border: 1px solid color-mix(in srgb, var(--a) 25%, transparent); border-radius: 6px; padding: 2px 9px; font-size: 12px; margin: 3px 4px 3px 0; }
+  button.tag { cursor: pointer; }
+  .error { color: var(--danger); font-size: 13px; margin-top: 8px; min-height: 18px; }
+  .post-text { font-size: 15px; margin: 10px 0; white-space: pre-wrap; }
+  .codeblk { font-family: var(--mono); font-size: 13px; background: #070d1b; color: #cbd5e1; border: 1px solid #1b2a44; border-radius: 10px; padding: 12px 14px; overflow-x: auto; white-space: pre; margin: 8px 0; }
+  .item { border-top: 1px solid var(--border); padding: 9px 0; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+  .item .grow { min-width: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .bio { color: var(--muted); font-size: 13px; margin: 10px 0; min-height: 38px; }
+  .like-btn.liked { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+  .like-btn.bump { animation: bump .45s ease; }
+  @keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+  .section-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 8px 0 14px; }
+  .pill { font-family: var(--mono); font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 2px 9px; color: var(--muted); }
+  .search { max-width: 320px; }
+  .pulse { animation: pulse 1.4s ease-in-out 2; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--a) 45%, transparent); } 50% { box-shadow: 0 0 0 10px transparent; } }
+  .tabs { display: inline-flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 3px; flex-wrap: wrap; }
+  .tabs button { border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 7px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
+  .tabs button.on { background: var(--grad); color: #fff; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 12px; }
+  .chip { border: 1px solid var(--border); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 4px 11px; font-family: var(--mono); font-size: 12px; cursor: pointer; }
+  .chip.on { border-color: var(--a); color: var(--a); background: color-mix(in srgb, var(--a) 12%, transparent); }
+  .empty-note { text-align: center; color: var(--muted); padding: 30px 10px; font-family: var(--mono); font-size: 13px; }
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 4px; }
+  .mini { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; font-family: var(--mono); }
+  .mini b { display: block; font-size: 20px; }
+  .mini span { font-size: 11px; color: var(--muted); }
+  .proj { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-top: 10px; background: var(--bg); }
+  .proj a { color: var(--a); font-family: var(--mono); font-size: 13px; }
+  .notif { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+  .notif.unread { background: color-mix(in srgb, var(--a) 6%, transparent); margin: 0 -18px; padding-left: 18px; padding-right: 18px; }
+  .notif .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--a); flex-shrink: 0; }
+  .notif .dot.off { background: transparent; }
+  .notif .ico { font-family: var(--mono); font-size: 12px; color: var(--b); min-width: 74px; }
+
+  /* dashboard */
+  .dash-hero { background: #070d1b; border: 1px solid #1b2a44; border-radius: 14px; padding: 22px; margin-bottom: 14px; position: relative; overflow: hidden; color: #e2e8f0; box-shadow: var(--shadow); }
+  .dash-hero::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 90% 0%, color-mix(in srgb, var(--a) 30%, transparent), transparent 55%); pointer-events: none; }
+  .ring { width: 84px; height: 84px; border-radius: 50%; padding: 4px; background: conic-gradient(var(--b) var(--pct), #1e293b 0); display: inline-flex; flex-shrink: 0; position: relative; }
+  .ring-inner { width: 100%; height: 100%; border-radius: 50%; background: #070d1b; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-weight: 800; font-size: 20px; color: #fff; }
+  .dash-hero h2 { color: #fff; margin: 0; font-size: 22px; }
+  .dash-hero .muted { color: #94a3b8; }
+  .dash-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 14px; }
+  .mini-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; position: relative; }
+  .mini-stats .mini { background: #0c1424; border-color: #1b2a44; }
+  .mini-stats .mini b { color: #fff; }
+  .mini-stats .mini span { color: #94a3b8; }
+  .progress { height: 8px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .progress > i { display: block; height: 100%; width: 0; background: var(--grad); border-radius: 999px; transition: width 1.2s cubic-bezier(.2,.8,.2,1); }
+  .checklist { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .check { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; font-family: var(--mono); }
+  .check .dot { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: #fff; }
+  .check.done { color: var(--text); }
+  .check.done .dot { background: var(--ok); border-color: var(--ok); }
+  .bars { display: flex; align-items: flex-end; gap: 8px; height: 130px; margin-top: 10px; }
+  .bars > div { flex: 1; background: var(--grad); border-radius: 6px 6px 2px 2px; height: 0; transition: height 1s cubic-bezier(.2,.8,.2,1); position: relative; min-height: 6px; }
+  .bars span { position: absolute; top: -20px; left: 0; right: 0; text-align: center; font-family: var(--mono); font-size: 12px; font-weight: 700; }
+  .bars small { position: absolute; bottom: -22px; left: -4px; right: -4px; text-align: center; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* settings */
+  .opt { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+  .opt:first-of-type { border-top: 0; }
+  .opt .t { font-weight: 600; }
+  .seg { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 9px; padding: 3px; gap: 3px; flex-wrap: wrap; }
+  .seg button { border: 0; background: none; color: var(--muted); padding: 7px 12px; border-radius: 7px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
+  .seg button.on { background: var(--grad); color: #fff; }
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+  .swatch { width: 32px; height: 32px; border-radius: 8px; border: 2px solid transparent; cursor: pointer; background: var(--c); }
+  .swatch.on { border-color: var(--text); transform: scale(1.08); }
+  .switch { position: relative; width: 48px; height: 28px; border-radius: 999px; background: var(--border); border: 0; cursor: pointer; transition: background .25s; flex-shrink: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .25s; }
+  .switch.on { background: var(--grad); }
+  .switch.on::after { transform: translateX(20px); }
+
+  /* auth terminal */
+  .term-win { max-width: 540px; margin: 28px auto; background: #070d1b; border: 1px solid #1b2a44; border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; position: relative; }
+  .term-win::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--grad); }
+  .term-bar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; background: #0c1424; border-bottom: 1px solid #1b2a44; font-family: var(--mono); font-size: 12px; color: #94a3b8; }
+  .term-bar i { width: 9px; height: 9px; border-radius: 50%; background: #334155; display: inline-block; }
+  .term-bar i:nth-child(1) { background: #ef4444; } .term-bar i:nth-child(2) { background: #f59e0b; } .term-bar i:nth-child(3) { background: #22c55e; }
+  .term-bar span { margin-left: 10px; }
+  .term-body { padding: 24px 22px 22px; }
+  .term-title { font-family: var(--mono); font-size: 14px; color: var(--b); margin: 0 0 6px; }
+  .term-sub { font-family: var(--mono); font-size: 12px; color: #8b9bb4; margin: 0 0 8px; }
+  .field { display: flex; align-items: center; gap: 12px; border-bottom: 1px dashed #1b2a44; padding: 4px 0; margin-top: 10px; transition: border-color .2s; }
+  .field:focus-within { border-bottom: 1px solid var(--b); }
+  .field .pr { font-family: var(--mono); font-size: 13px; color: var(--b); min-width: 96px; }
+  .field input { background: transparent; border: 0; padding: 10px 0; box-shadow: none; color: #e2e8f0; font-family: var(--mono); font-size: 14px; }
+  .field input:focus { box-shadow: none; border: 0; outline: none; }
+  .term-win .btn { width: 100%; font-family: var(--mono); margin-top: 20px; }
+  .term-win .status { font-family: var(--mono); font-size: 12px; min-height: 18px; margin-top: 10px; color: var(--danger); }
+  .term-foot { margin-top: 18px; padding-top: 14px; border-top: 1px dashed #1b2a44; font-family: var(--mono); font-size: 12px; color: #8b9bb4; line-height: 1.7; }
+  .term-foot button { background: none; border: 0; color: var(--a); cursor: pointer; font: inherit; text-decoration: underline; padding: 0; }
+
+  /* command palette */
+  .pal { position: fixed; inset: 0; background: rgba(2,6,23,.6); z-index: 60; display: none; align-items: flex-start; justify-content: center; padding-top: 12vh; }
+  .pal.open { display: flex; animation: fadeIn .2s ease both; }
+  .pal-box { width: min(560px, calc(100% - 24px)); background: #070d1b; border: 1px solid #1b2a44; border-radius: 12px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+  .pal-box input { border: 0; border-bottom: 1px solid #1b2a44; border-radius: 0; background: #0c1424; font-family: var(--mono); color: #e2e8f0; padding: 14px 16px; }
+  .pal-box input:focus { box-shadow: none; }
+  .pal-list { max-height: 360px; overflow-y: auto; padding: 6px; }
+  .pal-item { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; cursor: pointer; font-family: var(--mono); font-size: 13px; color: #cbd5e1; }
+  .pal-item.sel, .pal-item:hover { background: color-mix(in srgb, var(--a) 18%, transparent); color: #fff; }
+  .pal-item small { color: #64748b; }
+  .pal-foot { padding: 8px 14px; font-family: var(--mono); font-size: 11px; color: #64748b; border-top: 1px solid #1b2a44; }
+
+  .tour { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 160%); z-index: 30; width: min(600px, calc(100% - 24px)); background: #070d1b; color: #e2e8f0; border: 1px solid #1b2a44; border-radius: 12px; padding: 14px 16px; box-shadow: 0 14px 34px rgba(0,0,0,.5); display: flex; align-items: center; gap: 12px; transition: transform .5s cubic-bezier(.2,.8,.2,1); }
+  .tour.show { transform: translate(-50%, 0); }
+  .tour .step { font-family: var(--mono); font-size: 12px; color: var(--b); }
+  .tour .msg { font-size: 14px; }
+  .tour button { background: var(--grad); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; font-weight: 600; }
+  .tour button.ghost { background: transparent; border: 1px solid #1b2a44; }
+  .toast { position: fixed; top: 76px; left: 50%; transform: translate(-50%, -20px); background: #070d1b; color: #e2e8f0; padding: 10px 16px; border-radius: 9px; font-family: var(--mono); font-size: 13px; opacity: 0; transition: all .35s cubic-bezier(.2,.8,.2,1); pointer-events: none; z-index: 70; border: 1px solid #1b2a44; border-left: 3px solid var(--b); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  footer { text-align: center; color: var(--muted); font-family: var(--mono); font-size: 12px; padding: 24px 16px 130px; }
+  footer b { color: var(--b); font-weight: 600; }
+  footer button { background: none; border: 0; color: var(--a); cursor: pointer; font: inherit; text-decoration: underline; }
+
+  html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation: none !important; transition: none !important; }
+  html.no-motion .reveal { opacity: 1; transform: none; }
+  html.no-motion #splash { display: none; }
+  @media (prefers-reduced-motion: reduce) { html:not(.motion-on) *, html:not(.motion-on) *::before, html:not(.motion-on) *::after { animation: none !important; transition: none !important; } }
+
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .dash-grid { grid-template-columns: 1fr; }
+    .checklist { grid-template-columns: 1fr; }
+    nav button { padding: 6px 7px; font-size: 13px; }
+    .notif.unread { margin: 0 -12px; padding-left: 12px; padding-right: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="splash">
+  <svg viewBox="0 0 120 120" aria-hidden="true">
+    <defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs>
+    <rect class="frame" x="4" y="4" width="112" height="112" rx="28"/>
+    <g class="book">
+      <path d="M60 38 C49 31 34 31 24 35 L24 86 C34 82 49 82 60 89 Z" fill="#fff"/>
+      <path d="M60 38 C71 31 86 31 96 35 L96 86 C86 82 71 82 60 89 Z" fill="#fff" opacity=".92"/>
+      <rect x="31" y="46" width="14" height="3.5" rx="1.75" fill="#3b82f6"/>
+      <rect x="31" y="55" width="20" height="3.5" rx="1.75" fill="#06b6d4"/>
+      <rect x="31" y="64" width="11" height="3.5" rx="1.75" fill="#3b82f6"/>
+      <path d="M74 50 L82 58 L74 66" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="86" y="64" width="6" height="3.5" rx="1.75" fill="#06b6d4"/>
+    </g>
+  </svg>
+  <div class="word">DEVBOOK</div>
+  <div class="tag">&gt; developers connect here_</div>
+  <div class="by">crafted at <b>Stackforge Labs</b></div>
+  <div class="bar"></div>
+  <button class="skip" id="skip">tap to skip</button>
+</div>
+
+<header>
+  <div class="logo" id="home-logo">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <defs><linearGradient id="lgh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs>
+      <rect x="2" y="2" width="116" height="116" rx="28" fill="url(#lgh)"/>
+      <path d="M60 38 C49 31 34 31 24 35 L24 86 C34 82 49 82 60 89 Z" fill="#fff"/>
+      <path d="M60 38 C71 31 86 31 96 35 L96 86 C86 82 71 82 60 89 Z" fill="#fff" opacity=".92"/>
+      <rect x="31" y="46" width="14" height="3.5" rx="1.75" fill="#3b82f6"/>
+      <rect x="31" y="55" width="20" height="3.5" rx="1.75" fill="#06b6d4"/>
+      <rect x="31" y="64" width="11" height="3.5" rx="1.75" fill="#3b82f6"/>
+      <path d="M74 50 L82 58 L74 66" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="86" y="64" width="6" height="3.5" rx="1.75" fill="#06b6d4"/>
+    </svg>
+    <span class="wm">Dev<span>Book</span></span>
+  </div>
+  <nav id="nav"></nav>
+</header>
+<main id="app"></main>
+<div class="pal" id="pal"><div class="pal-box">
+  <input id="palq" placeholder="Type a command…" autocomplete="off">
+  <div class="pal-list" id="pallist"></div>
+  <div class="pal-foot">↑ ↓ to move · Enter to run · Esc to close</div>
+</div></div>
+<div class="toast" id="toast"></div>
+<div class="tour" id="tour">
+  <div style="flex:1; min-width:0"><div class="step" id="tour-step"></div><div class="msg" id="tour-msg"></div></div>
+  <button class="ghost" id="tour-skip">Stop</button>
+  <button id="tour-next">Next</button>
+</div>
+<footer>DevBook · crafted at <b>Stackforge Labs</b> · <button id="reset">reset demo data</button> · <button id="openpal">⌘K commands</button></footer>
+
+<script>
+(() => {
+  const BRAND = "Stackforge Labs";
+  const TEAM = ["Pranay", "Prabhakar"];
+
+  // ================= LANGUAGE =================
+  const EN = {
+    nav_home: "Home", nav_dev: "Developers", nav_login: "Login", nav_signup: "Sign up", nav_feed: "Feed", nav_saved: "Saved", nav_alerts: "Alerts", nav_dash: "Dashboard", nav_settings: "Settings", nav_logout: "Logout",
+    hero_title: "Build your developer profile.", hero_desc: "DevBook is a social space for developers. Follow people, share posts with hashtags, showcase your projects, and get notified when someone engages with your work.",
+    cta_start: "Get started free", cta_tour: "▶ Watch guided demo",
+    stat_dev: "developers", stat_posts: "posts", stat_likes: "likes", stat_comments: "comments",
+    what: "What you can do",
+    f1: "Developer profiles", f1d: "Public profile pages with skills, projects, experience and education.",
+    f2: "Follow network", f2d: "Follow developers, see your followers and filter the feed to people you follow.",
+    f3: "Posts and hashtags", f3d: "Share updates with #tags, attach code blocks, and filter the feed by topic.",
+    f4: "Bookmarks", f4d: "Save posts you like and find them later in the Saved tab.",
+    f5: "Notifications", f5d: "Get alerts when someone likes, comments or follows you.",
+    f6: "Ctrl+K commands", f6d: "Jump to any page, switch theme or language, and create a post from the keyboard.",
+    credit_title: "Crafted at", credit_desc: "A developer networking project built by a two-person team using the MERN stack.",
+    login_title: "Welcome back", login_sub: "Log in to post, follow, like and comment.", email: "email", password: "password",
+    login_btn: "Log in", login_demo: "demo: ananya@demo.com · password demo123", new_here: "new here?", create: "create account",
+    invalid: "Invalid email or password", welcome: "Welcome",
+    reg_title: "Create your account", name: "name", pass_min: "min 6 characters", reg_btn: "Create account",
+    already: "already a member?", log_in: "log in", exists: "An account with this email already exists", reg_ok: "Account created. Complete your profile!",
+    share: "Share an update", post_ph: "What are you building or learning today? Use #hashtags", post_btn: "Post", code_block: "code block",
+    feed: "Community feed", posts_count: "posts", feed_all: "All", feed_following: "Following", sort_latest: "Latest", sort_top: "Top liked",
+    search_posts: "Search posts or people", clear_filter: "clear filter", tag_filter: "filtering by", no_posts: "No posts here yet.",
+    empty_following: "Follow developers to see their posts here.", empty_saved: "No saved posts yet. Tap the bookmark on any post.",
+    reply: "Reply", comment_ph: "Write a comment…", comments: "comments", comment: "comment", login_like: "Log in to like or comment",
+    delete: "Delete", post_ok: "Post published", liked: "Liked", comment_ok: "Comment added", deleted: "Deleted",
+    bookmark: "Save", bookmarked: "Saved", bookmark_ok: "Saved to your bookmarks", unbookmark_ok: "Removed from bookmarks",
+    share_btn: "Share", link_copied: "Post link copied (demo)",
+    follow: "Follow", following_btn: "Following", unfollow: "Unfollow", followers: "followers", following_count: "following",
+    followed_ok: "You are now following", unfollowed_ok: "Unfollowed", login_first: "Log in first to follow developers",
+    devs: "Developers", search_ph: "Search name, skill, city or college", members: "members", you: "You", no_bio: "No bio yet.", github: "GitHub profile",
+    no_match: "No developers match", member: "Member", all_skills: "all skills", sort_name: "Name A–Z", sort_city: "City",
+    view_profile: "View profile", back: "← back", profile: "Profile", about: "About", projects: "Projects", no_projects: "No projects added yet.",
+    recent_posts: "Posts", no_user_posts: "No posts from this developer yet.", not_found: "Developer not found.",
+    add_project: "Add project", project_title: "Project title", project_tech: "Tech (comma separated)", project_link: "Link (optional)",
+    project_ok: "Project added", project_removed: "Project removed",
+    notifications: "Notifications", no_notifs: "No notifications yet. Engage with posts to see activity here.", mark_read: "Mark all read",
+    n_like: "liked your post", n_comment: "commented on your post", n_follow: "started following you", n_ago: "",
+    hi: "Hi", add_skills: "Add your skills below", post_hint: "Post something to see your engagement here.",
+    strength: "Profile strength", engagement: "Post engagement", edit: "Edit profile", status: "status", status_ph: "Student / Developer", company: "company or college",
+    location: "location", skills: "skills (comma separated, at least one)", bio: "bio", save: "Save profile", skill_err: "Please add at least one skill.",
+    profile_ok: "Profile saved", experience: "Experience", role: "role / title", company_ph: "company", year: "year", add: "Add", exp_ok: "Experience added", exp_removed: "Experience removed",
+    no_exp: "No experience added yet.", education: "Education", school: "school / college", degree: "degree", from: "from", to: "to", add_edu: "Add education",
+    edu_ok: "Education added", edu_removed: "Education removed", no_edu: "No education added yet.", account: "Account",
+    account_note: "Deleting your account also removes your profile, posts, likes, comments and follows.", delete_acc: "Delete my account", confirm: "Tap again to confirm",
+    deleted_acc: "Account deleted", logged_out: "You have logged out",
+    settings: "Settings", setting_pill: "Saved on this device", appearance: "Appearance", theme: "Theme", theme_d: "Dark, light or follow your device",
+    sys: "System", light: "Light", dark: "Dark", accent: "Accent color", accent_d: "Changes buttons, highlights and the logo",
+    text_size: "Text size", small: "Small", medium: "Medium", large: "Large", current: "Current",
+    motion: "Motion", anim: "Animations", anim_d: "Turn off all motion and transitions", intro: "Intro animation", intro_d: "Show the 5-second logo intro when the site opens",
+    language: "Language", language_d: "Switch the interface between English and Hindi", data: "Data", demo: "Demo data", demo_d: "20 developers, 15 posts and follows. Reset to restore the original demo.",
+    reset: "Reset demo data", reset_ok: "Demo data reset", on: "On", off: "Off", setting_ok: "Setting saved", accent_ok: "Accent color changed",
+    cmd_placeholder: "Type a command…", cmd_new_post: "New post", cmd_theme: "Toggle theme", cmd_lang: "Switch language", cmd_profile: "My profile", cmd_reset: "Reset demo data", cmd_logout: "Logout", cmd_go: "Go to",
+    cmd_hint: "commands",
+    step: "Step", of: "of", next: "Next", finish: "Finish", stop: "Stop",
+    tour_1: "Welcome to DevBook! We are logged in as Ananya, starting in the feed.", tour_2: "Feed: filter by Following, sort by Top liked, or click a #hashtag.",
+    tour_3: "Open a developer to see their public profile, projects and posts. Follow them from there.", tour_4: "Saved and Alerts: bookmarks and notifications from your activity.",
+    tour_5: "Dashboard: profile strength, projects, engagement, and easy editing.", tour_6: "Settings and Ctrl+K: theme, language (English / Hindi) and quick commands. Built by Stackforge Labs!",
+    typed: ["ship real projects.", "share what you learn.", "get noticed."],
+    line_init: "initializing devbook...", line_loaded: "20 developers loaded", line_posts: "15 posts and 12 follows loaded", line_ready: "ready. welcome aboard.",
+  };
+  const HI = {
+    nav_home: "होम", nav_dev: "डेवलपर्स", nav_login: "लॉगिन", nav_signup: "साइन अप", nav_feed: "फीड", nav_saved: "सेव्ड", nav_alerts: "अलर्ट", nav_dash: "डैशबोर्ड", nav_settings: "सेटिंग्स", nav_logout: "लॉगआउट",
+    hero_title: "अपनी डेवलपर प्रोफाइल बनाओ।", hero_desc: "DevBook डेवलपर्स के लिए एक सोशल स्पेस है। लोगों को फॉलो करो, #हैशटैग के साथ पोस्ट करो, अपने प्रोजेक्ट दिखाओ, और किसी के रिएक्ट करने पर अलर्ट पाओ।",
+    cta_start: "मुफ्त में शुरू करो", cta_tour: "▶ गाइडेड डेमो देखो",
+    stat_dev: "डेवलपर्स", stat_posts: "पोस्ट", stat_likes: "लाइक्स", stat_comments: "कमेंट्स",
+    what: "आप क्या कर सकते हो",
+    f1: "डेवलपर प्रोफाइल", f1d: "स्किल्स, प्रोजेक्ट, अनुभव और शिक्षा के साथ पब्लिक प्रोफाइल पेज।",
+    f2: "फॉलो नेटवर्क", f2d: "डेवलपर्स को फॉलो करो, अपने फॉलोअर्स देखो और फीड को फॉलो किए लोगों तक सीमित करो।",
+    f3: "पोस्ट और हैशटैग", f3d: "#टैग के साथ अपडेट शेयर करो, कोड ब्लॉक जोड़ो और टॉपिक से फीड फ़िल्टर करो।",
+    f4: "बुकमार्क", f4d: "पसंदीदा पोस्ट सेव करो और बाद में सेव्ड टैब में देखो।",
+    f5: "नोटिफिकेशन", f5d: "कोई लाइक, कमेंट या फॉलो करे तो अलर्ट पाओ।",
+    f6: "Ctrl+K कमांड", f6d: "किसी भी पेज पर जाओ, थीम या भाषा बदलो, और कीबोर्ड से पोस्ट बनाओ।",
+    credit_title: "में बनाया गया", credit_desc: "MERN स्टैक से दो लोगों की टीम द्वारा बनाया गया डेवलपर नेटवर्किंग प्रोजेक्ट।",
+    login_title: "वापस स्वागत है", login_sub: "पोस्ट, फॉलो, लाइक और कमेंट के लिए लॉगिन करो।", email: "ईमेल", password: "पासवर्ड",
+    login_btn: "लॉगिन करो", login_demo: "डेमो: ananya@demo.com · पासवर्ड demo123", new_here: "नए हो?", create: "अकाउंट बनाओ",
+    invalid: "ईमेल या पासवर्ड गलत है", welcome: "स्वागत है",
+    reg_title: "अपना अकाउंट बनाओ", name: "नाम", pass_min: "कम से कम 6 अक्षर", reg_btn: "अकाउंट बनाओ",
+    already: "पहले से मेंबर हो?", log_in: "लॉगिन करो", exists: "इस ईमेल से अकाउंट पहले से है", reg_ok: "अकाउंट बन गया! अब प्रोफाइल पूरी करो।",
+    share: "एक अपडेट शेयर करो", post_ph: "आज क्या बना या सीख रहे हो? #हैशटैग इस्तेमाल करो", post_btn: "पोस्ट करो", code_block: "कोड ब्लॉक",
+    feed: "कम्युनिटी फीड", posts_count: "पोस्ट", feed_all: "सभी", feed_following: "फॉलोइंग", sort_latest: "नई", sort_top: "सबसे ज़्यादा लाइक",
+    search_posts: "पोस्ट या लोग खोजो", clear_filter: "फ़िल्टर हटाओ", tag_filter: "फ़िल्टर", no_posts: "यहाँ अभी कोई पोस्ट नहीं है।",
+    empty_following: "फॉलो करो तो उनकी पोस्ट यहाँ दिखेंगी।", empty_saved: "अभी कोई सेव की हुई पोस्ट नहीं है। किसी पोस्ट पर बुकमार्क दबाओ।",
+    reply: "जवाब दो", comment_ph: "कमेंट लिखो…", comments: "कमेंट्स", comment: "कमेंट", login_like: "लाइक या कमेंट के लिए लॉगिन करो",
+    delete: "हटाओ", post_ok: "पोस्ट हो गई", liked: "लाइक किया", comment_ok: "कमेंट जुड़ गया", deleted: "हटा दिया गया",
+    bookmark: "सेव करो", bookmarked: "सेव हो गया", bookmark_ok: "बुकमार्क में सेव हो गया", unbookmark_ok: "बुकमार्क से हटा दिया",
+    share_btn: "शेयर", link_copied: "पोस्ट का लिंक कॉपी हुआ (डेमो)",
+    follow: "फॉलो करो", following_btn: "फॉलो कर रहे हो", unfollow: "अनफॉलो", followers: "फॉलोअर्स", following_count: "फॉलोइंग",
+    followed_ok: "अब तुम फॉलो कर रहे हो", unfollowed_ok: "अनफॉलो किया", login_first: "फॉलो करने के लिए पहले लॉगिन करो",
+    devs: "डेवलपर्स", search_ph: "नाम, स्किल, शहर या कॉलेज खोजो", members: "सदस्य", you: "आप", no_bio: "अभी कोई बायो नहीं।", github: "GitHub प्रोफाइल",
+    no_match: "इस नाम से कोई डेवलपर नहीं मिला", member: "सदस्य", all_skills: "सभी स्किल्स", sort_name: "नाम A–Z", sort_city: "शहर",
+    view_profile: "प्रोफाइल देखो", back: "← वापस", profile: "प्रोफाइल", about: "परिचय", projects: "प्रोजेक्ट्स", no_projects: "अभी कोई प्रोजेक्ट नहीं जोड़ा गया।",
+    recent_posts: "पोस्ट", no_user_posts: "इस डेवलपर की अभी कोई पोस्ट नहीं है।", not_found: "डेवलपर नहीं मिला।",
+    add_project: "प्रोजेक्ट जोड़ो", project_title: "प्रोजेक्ट का नाम", project_tech: "टेक (कॉमा से अलग करो)", project_link: "लिंक (वैकल्पिक)",
+    project_ok: "प्रोजेक्ट जोड़ा गया", project_removed: "प्रोजेक्ट हटाया गया",
+    notifications: "नोटिफिकेशन", no_notifs: "अभी कोई नोटिफिकेशन नहीं। पोस्ट पर रिएक्ट करो तो यहाँ दिखेगा।", mark_read: "सब पढ़ा हुआ करो",
+    n_like: "ने तुम्हारी पोस्ट को लाइक किया", n_comment: "ने तुम्हारी पोस्ट पर कमेंट किया", n_follow: "ने तुम्हें फॉलो करना शुरू किया", n_ago: "",
+    hi: "नमस्ते", add_skills: "नीचे अपने स्किल्स जोड़ो", post_hint: "यहाँ एंगेजमेंट देखने के लिए कुछ पोस्ट करो।",
+    strength: "प्रोफाइल स्ट्रेंथ", engagement: "पोस्ट एंगेजमेंट", edit: "प्रोफाइल बदलो", status: "स्टेटस", status_ph: "स्टूडेंट / डेवलपर", company: "कंपनी या कॉलेज",
+    location: "लोकेशन", skills: "स्किल्स (कॉमा से अलग करो, कम से कम एक)", bio: "बायो", save: "प्रोफाइल सेव करो", skill_err: "कृपया कम से कम एक स्किल जोड़ो।",
+    profile_ok: "प्रोफाइल सेव हो गई", experience: "अनुभव", role: "रोल / पद", company_ph: "कंपनी", year: "साल", add: "जोड़ो", exp_ok: "अनुभव जोड़ा गया", exp_removed: "अनुभव हटाया गया",
+    no_exp: "अभी कोई अनुभव नहीं जोड़ा गया।", education: "शिक्षा", school: "स्कूल / कॉलेज", degree: "डिग्री", from: "से", to: "तक", add_edu: "शिक्षा जोड़ो",
+    edu_ok: "शिक्षा जोड़ी गई", edu_removed: "शिक्षा हटाई गई", no_edu: "अभी कोई शिक्षा नहीं जोड़ी गई।", account: "अकाउंट",
+    account_note: "अकाउंट हटाने पर प्रोफाइल, पोस्ट, लाइक, कमेंट और फॉलो भी हट जाएंगे।", delete_acc: "मेरा अकाउंट हटाओ", confirm: "पुष्टि के लिए फिर से दबाओ",
+    deleted_acc: "अकाउंट हटा दिया गया", logged_out: "तुम लॉगआउट हो गए हो",
+    settings: "सेटिंग्स", setting_pill: "इस डिवाइस पर सेव है", appearance: "दिखावट", theme: "थीम", theme_d: "डार्क, लाइट या डिवाइस के अनुसार",
+    sys: "सिस्टम", light: "लाइट", dark: "डार्क", accent: "एक्सेंट कलर", accent_d: "बटन, हाइलाइट और लोगो का रंग बदलता है",
+    text_size: "टेक्स्ट साइज़", small: "छोटा", medium: "मध्यम", large: "बड़ा", current: "वर्तमान",
+    motion: "मोशन", anim: "एनिमेशन", anim_d: "सभी एनिमेशन और ट्रांज़िशन बंद करो", intro: "इंट्रो एनिमेशन", intro_d: "साइट खुलने पर 5 सेकंड का लोगो इंट्रो दिखाओ",
+    language: "भाषा", language_d: "इंटरफेस को English और हिंदी में बदलो", data: "डेटा", demo: "डेमो डेटा", demo_d: "20 डेवलपर्स, 15 पोस्ट और फॉलो। असली डेमो वापस लाने के लिए रीसेट करो।",
+    reset: "डेमो डेटा रीसेट करो", reset_ok: "डेमो डेटा रीसेट हो गया", on: "चालू", off: "बंद", setting_ok: "सेटिंग सेव हुई", accent_ok: "एक्सेंट कलर बदल गया",
+    cmd_placeholder: "कमांड लिखो…", cmd_new_post: "नई पोस्ट", cmd_theme: "थीम बदलो", cmd_lang: "भाषा बदलो", cmd_profile: "मेरी प्रोफाइल", cmd_reset: "डेमो डेटा रीसेट", cmd_logout: "लॉगआउट", cmd_go: "जाओ",
+    cmd_hint: "कमांड",
+    step: "स्टेप", of: "का", next: "आगे", finish: "खत्म", stop: "रोको",
+    tour_1: "DevBook में स्वागत है! हम अनन्या के रूप में लॉगिन हैं, फीड से शुरू कर रहे हैं।", tour_2: "फीड: फॉलोइंग से फ़िल्टर करो, सबसे ज़्यादा लाइक से सॉर्ट करो, या #हैशटैग पर क्लिक करो।",
+    tour_3: "किसी डेवलपर को खोलो और उसकी पब्लिक प्रोफाइल, प्रोजेक्ट और पोस्ट देखो। वहीं से फॉलो करो।", tour_4: "सेव्ड और अलर्ट: बुकमार्क और तुम्हारी गतिविधि के नोटिफिकेशन।",
+    tour_5: "डैशबोर्ड: प्रोफाइल स्ट्रेंथ, प्रोजेक्ट, एंगेजमेंट और आसान एडिटिंग।", tour_6: "सेटिंग्स और Ctrl+K: थीम, भाषा (English / हिंदी) और तेज़ कमांड। Stackforge Labs द्वारा बनाया गया!",
+    typed: ["असली प्रोजेक्ट बनाओ।", "जो सीखो, वो बाँटो।", "पहचान बनाओ।"],
+    line_init: "devbook शुरू हो रहा है...", line_loaded: "20 डेवलपर्स लोड हुए", line_posts: "15 पोस्ट और 12 फॉलो लोड हुए", line_ready: "तैयार है। स्वागत है।",
+  };
+  const I18N = { en: EN, hi: HI };
+  let lang = "en";
+  const t = (k) => (I18N[lang][k] ?? EN[k] ?? k);
+
+  // ================= SETTINGS =================
+  const SKEY = "devbook-settings-v7";
+  const DEFAULTS = { theme: "dark", accent: "blue", motion: true, intro: true, fontSize: 16, lang: "en" };
+  const ACCENTS = {
+    blue: ["#3b82f6", "#06b6d4"], violet: ["#7c3aed", "#6366f1"], emerald: ["#10b981", "#22d3ee"], amber: ["#f59e0b", "#ef4444"], pink: ["#ec4899", "#8b5cf6"],
+  };
+  let settings = { ...DEFAULTS };
+  try { settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(SKEY) || "{}") }; } catch (e) {}
+  function saveSettings() { try { localStorage.setItem(SKEY, JSON.stringify(settings)); } catch (e) {} }
+  function applySettings() {
+    const root = document.documentElement;
+    root.dataset.theme = settings.theme;
+    root.lang = settings.lang; lang = settings.lang;
+    const [a, b] = ACCENTS[settings.accent] || ACCENTS.blue;
+    root.style.setProperty("--a", a); root.style.setProperty("--b", b);
+    root.style.setProperty("--fs", settings.fontSize + "px");
+    root.classList.toggle("no-motion", !settings.motion);
+    root.classList.toggle("motion-on", settings.motion);
+    document.body.style.fontFamily = settings.lang === "hi"
+      ? `"Noto Sans Devanagari", "Mangal", Inter, system-ui, sans-serif`
+      : `Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  }
+  applySettings();
+
+  // ================= DEMO DATA =================
+  const KEY = "devbook-demo-v7";
+  const FIRST = ["Ananya","Rohan","Priya","Arjun","Sneha","Vikram","Neha","Karan","Pooja","Rahul","Ishita","Aditya","Meera","Siddharth","Kavya","Nikhil","Riya","Manish","Tanvi","Harsh"];
+  const LAST = ["Sharma","Verma","Patel","Singh","Gupta","Mehta","Joshi","Iyer","Reddy","Chopra","Nair","Kulkarni","Desai","Malhotra","Pillai","Agarwal","Tiwari","Dubey","Saxena","Rao"];
+  const CITIES = ["Bhopal","Indore","Pune","Delhi","Bengaluru","Hyderabad","Chennai","Jaipur","Mumbai","Kolkata","Lucknow","Nagpur","Ahmedabad","Chandigarh","Gwalior","Jabalpur","Surat","Noida","Kochi","Patna"];
+  const STATUS = ["Student","Developer","Frontend Developer","Backend Developer","Full-stack Developer","Intern","Student","Developer"];
+  const SKILLS = ["JavaScript","React","Node.js","Express","MongoDB","Python","Java","HTML","CSS","Redux","Git","SQL","Docker","TypeScript","Figma","Machine Learning"];
+  const BIOS = [
+    "Full-stack learner who loves building small, useful web apps.",
+    "Backend enthusiast. Likes clean APIs and tidy schemas.",
+    "Frontend developer focused on accessible, smooth interfaces.",
+    "Competitive programmer and open source contributor.",
+    "Building things with JavaScript and learning something new every week.",
+    "Data-curious developer exploring machine learning basics.",
+    "Student developer. Love hackathons and late-night debugging.",
+    "I write small tools to make daily life easier.",
+  ];
+  const COLLEGES = ["LNCT Bhopal","IIT Indore","NIT Trichy","VIT Vellore","IIIT Hyderabad","BITS Pilani","DTU Delhi","PEC Chandigarh"];
+  const POSTS = [
+    { text: "Just finished my first MERN CRUD app. JWT auth was the hardest part! #mern #jwt", code: false },
+    { text: "Tip: index the MongoDB fields you query most often. Huge speed-up. #mongodb", code: true, snippet: "db.posts.createIndex({ userId: 1, date: -1 })" },
+    { text: "Dark mode is not just a color swap. Check contrast for every text. #ui #css", code: false },
+    { text: "Learned how React keys work today. Stop using index as key in lists! #react", code: true, snippet: "items.map(item => <Row key={item.id} />)" },
+    { text: "Built a small expense tracker this weekend. Simple, but I am proud of it. #projects", code: false },
+    { text: "Anyone tried Docker for a Node project? Looking for a beginner guide. #docker #node", code: false },
+    { text: "Reviewing my DSA sheet. Two pointers and sliding window click now. #dsa", code: false },
+    { text: "Shipped my portfolio site with a dark mode toggle. Feedback welcome! #portfolio", code: false },
+    { text: "Git tip: commit small and often. Your future self will thank you. #git", code: true, snippet: "git commit -m \"feat: add profile edit\"" },
+    { text: "Working on a campus lost-and-found app using Express and MongoDB. #express #mongodb", code: false },
+    { text: "Hot take: writing tests early saves more time than it costs. #testing", code: false },
+    { text: "Thinking about moving from Redux to Context for a small project. Thoughts? #react #redux", code: false },
+    { text: "Our college hackathon team won second place. Huge thanks to everyone! #hackathon", code: false },
+    { text: "Trying TypeScript for the first time. Type errors are teaching me a lot. #typescript", code: false },
+    { text: "Made a CSS grid layout that works on phones. No media query mess. #css", code: true, snippet: "grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));" },
+  ];
+  const COMMENTS = ["Nice work!","Congrats, keep it up!","Which library did you use?","This helped me a lot, thanks.","Would love to see the code.","Agreed, tests save so much time.","Great tip!","Try adding refresh tokens next."];
+  const SAMPLE_PROJECTS = [
+    { title: "Campus Lost & Found", tech: "Express, MongoDB, React", link: "" },
+    { title: "Expense Tracker", tech: "JavaScript, CSS", link: "https://github.com" },
+    { title: "Portfolio Site", tech: "React, Tailwind", link: "" },
+    { title: "Quiz App", tech: "Python, Flask", link: "" },
+  ];
+
+  function rnd(seed) { let s = seed; return () => (s = (s * 9301 + 49297) % 233280) / 233280; }
+  function buildDemo() {
+    const rand = rnd(42);
+    const now = Date.now();
+    const users = [];
+    for (let i = 0; i < 20; i++) {
+      const name = i === 0 ? "Ananya Sharma" : `${FIRST[i]} ${LAST[i]}`;
+      const email = i === 0 ? "ananya@demo.com" : `${FIRST[i]}.${LAST[i]}@demo.com`.toLowerCase();
+      const skills = [];
+      const count = 2 + Math.floor(rand() * 3);
+      while (skills.length < count) { const s = SKILLS[Math.floor(rand() * SKILLS.length)]; if (!skills.includes(s)) skills.push(s); }
+      users.push({
+        id: i + 1, name, email, password: "demo123",
+        profile: {
+          status: STATUS[i % STATUS.length],
+          company: i % 3 === 0 ? COLLEGES[i % COLLEGES.length] : "",
+          location: CITIES[i],
+          skills: i === 0 ? ["JavaScript", "React", "Node.js"] : skills,
+          bio: i === 0 ? "Full-stack learner who loves building small, useful web apps." : BIOS[i % BIOS.length],
+          github: rand() > 0.4 ? `https://github.com/${FIRST[i].toLowerCase()}${LAST[i].toLowerCase()}` : "",
+          experience: i % 2 === 0 ? [{ title: "Intern", company: "Local Startup", from: "2025" }] : [],
+          education: [{ school: COLLEGES[i % COLLEGES.length], degree: "B.Tech (CSE)", from: "2022", to: "2026" }],
+          projects: i % 2 === 1 ? [{ ...SAMPLE_PROJECTS[i % SAMPLE_PROJECTS.length] }] : [],
+        },
+        following: [],
+        bookmarks: [],
+      });
+    }
+    // Ananya follows a few people; some others follow back
+    users[0].following = [2, 4, 7];
+    users[2].following = [1];
+    users[4].following = [1, 9];
+    const posts = POSTS.map((p, i) => {
+      const userId = ((i * 7) % 20) + 1;
+      const likes = users.filter((u) => u.id !== userId && (u.id + i) % 3 === 0).map((u) => u.id);
+      const comments = [];
+      for (let c = 0; c < 1 + (i % 3); c++) {
+        const cu = users[(i * 5 + c * 4 + 3) % 20];
+        if (cu.id !== userId) comments.push({ id: 1000 + i * 10 + c, userId: cu.id, text: COMMENTS[(i + c) % COMMENTS.length] });
+      }
+      return { id: i + 1, userId, text: p.text, code: p.code, snippet: p.snippet || "", likes, comments, date: now - (i + 1) * 3600e3 * 5 };
+    });
+    // a few sample notifications for Ananya
+    const notifs = [
+      { id: 1, to: 1, type: "like", from: 2, postId: 1, date: now - 3600e3, read: false },
+      { id: 2, to: 1, type: "comment", from: 4, postId: 1, date: now - 7200e3, read: false },
+      { id: 3, to: 1, type: "follow", from: 9, postId: 0, date: now - 86400e3, read: true },
+    ];
+    return { users, posts, notifs, currentUserId: null, nextUserId: 21, nextPostId: 16, nextCommentId: 2000, nextNotifId: 4 };
+  }
+
+  let state;
+  function load() { try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) {} return buildDemo(); }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  // ================= HELPERS =================
+  const app = document.getElementById("app");
+  const nav = document.getElementById("nav");
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const me = () => state.users.find((u) => u.id === state.currentUserId) || null;
+  const userById = (id) => state.users.find((u) => u.id === id) || { id: -1, name: "Deleted user", profile: { skills: [], education: [], experience: [], projects: [] }, following: [], bookmarks: [] };
+  const initials = (name) => name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  const timeAgo = (ts) => {
+    const m = Math.round((Date.now() - ts) / 60000);
+    if (m < 1) return "just now";
+    if (m < 60) return `${m} min ago`;
+    const h = Math.round(m / 60);
+    if (h < 24) return `${h} hr ago`;
+    return `${Math.round(h / 24)} d ago`;
+  };
+  const postTags = (text) => [...new Set((text.match(/#[\p{L}\p{N}_]+/gu) || []).map((x) => x.toLowerCase()))];
+  const toast = (msg) => {
+    const el = document.getElementById("toast");
+    el.textContent = msg; el.classList.add("show");
+    clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 2000);
+  };
+  const skillList = (arr) => arr.map((s) => `<span class="tag">${esc(s)}</span>`).join("");
+  const unread = (u) => state.notifs.filter((n) => n.to === u.id && !n.read).length;
+  function notify(to, type, from, postId) {
+    if (to === from) return;
+    state.notifs.unshift({ id: state.nextNotifId++, to, type, from, postId, date: Date.now(), read: false });
+    state.notifs = state.notifs.slice(0, 120);
+  }
+  function countUp(el, to, ms = 900) {
+    const start = performance.now();
+    const step = (now) => { const p = Math.min(1, (now - start) / ms); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  function reveal() { [...app.children].forEach((el, i) => { el.classList.add("reveal"); el.style.setProperty("--d", Math.min(i, 10) * 70 + "ms"); }); }
+  function completeness(pr) {
+    const checks = [!!pr.status, !!pr.company, !!pr.location, pr.skills.length > 0, !!pr.bio, !!pr.github, pr.experience.length > 0, pr.education.length > 0];
+    return { pct: Math.round(checks.filter(Boolean).length / checks.length * 100), checks };
+  }
+  const brandMark = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="bm${size}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs><rect x="2" y="2" width="116" height="116" rx="28" fill="url(#bm${size})"/><path d="M60 38 C49 31 34 31 24 35 L24 86 C34 82 49 82 60 89 Z" fill="#fff"/><path d="M60 38 C71 31 86 31 96 35 L96 86 C86 82 71 82 60 89 Z" fill="#fff" opacity=".92"/><rect x="31" y="46" width="14" height="3.5" rx="1.75" fill="#3b82f6"/><rect x="31" y="55" width="20" height="3.5" rx="1.75" fill="#06b6d4"/><rect x="31" y="64" width="11" height="3.5" rx="1.75" fill="#3b82f6"/><path d="M74 50 L82 58 L74 66" fill="none" stroke="#3b82f6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="86" y="64" width="6" height="3.5" rx="1.75" fill="#06b6d4"/></svg>`;
+
+  // ================= ROUTING =================
+  let route = "home";
+  let routeArg = null;
+  let feedTab = "all", feedSort = "latest", feedTag = null, feedQuery = "";
+  let pendingFocus = null;
+  function go(r, arg = null) { route = r; routeArg = arg; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+
+  function renderNav() {
+    const user = me();
+    const items = user
+      ? [["posts", t("nav_feed")], ["saved", t("nav_saved")], ["developers", t("nav_dev")], ["notifs", t("nav_alerts") + (unread(user) ? ` <span class="badge">${unread(user)}</span>` : "")], ["dashboard", t("nav_dash")], ["settings", t("nav_settings")], ["logout", t("nav_logout")]]
+      : [["home", t("nav_home")], ["developers", t("nav_dev")], ["login", t("nav_login")], ["register", t("nav_signup")], ["settings", t("nav_settings")]];
+    nav.innerHTML = items.map(([r, label]) => `<button data-r="${r}" class="${route === r ? "active" : ""}">${label}</button>`).join("")
+      + `<button class="kbd" data-r="__cmd">⌘K</button>`;
+    nav.querySelectorAll("button").forEach((b) => b.onclick = () => {
+      if (b.dataset.r === "logout") { state.currentUserId = null; toast(t("logged_out")); go("home"); }
+      else if (b.dataset.r === "__cmd") openPalette();
+      else go(b.dataset.r);
+    });
+  }
+
+  // ================= VIEWS =================
+  function viewHome() {
+    const totalLikes = state.posts.reduce((a, p) => a + p.likes.length, 0);
+    const totalComments = state.posts.reduce((a, p) => a + p.comments.length, 0);
+    app.innerHTML = `
+      <section class="hero">
+        <div>
+          <div class="kick">// developer network · v7</div>
+          <h1>${esc(t("hero_title"))}<br><span class="typed" id="typed"></span></h1>
+          <p>${esc(t("hero_desc"))}</p>
+          <div class="actions">
+            <button class="btn" data-go="register">${esc(t("cta_start"))}</button>
+            <button class="btn outline" id="start-tour">${esc(t("cta_tour"))}</button>
+          </div>
+        </div>
+        <div class="term">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <div class="body">
+            <div class="line l1"><span class="prompt">$</span> <span class="key">npm start devbook</span></div>
+            <div class="line l2">&gt; ${esc(t("line_init"))}</div>
+            <div class="line l3"><span class="ok">✓</span> ${esc(t("line_loaded"))}</div>
+            <div class="line l4"><span class="ok">✓</span> ${esc(t("line_posts"))}</div>
+            <div class="line l5"><span class="ok">✓</span> ${esc(t("line_ready"))} <span class="caret"></span></div>
+          </div>
+        </div>
+      </section>
+      <div class="stats">
+        <div class="stat"><b data-count="${state.users.length}">0</b><span>${esc(t("stat_dev"))}</span></div>
+        <div class="stat"><b data-count="${state.posts.length}">0</b><span>${esc(t("stat_posts"))}</span></div>
+        <div class="stat"><b data-count="${totalLikes}">0</b><span>${esc(t("stat_likes"))}</span></div>
+        <div class="stat"><b data-count="${totalComments}">0</b><span>${esc(t("stat_comments"))}</span></div>
+      </div>
+      <div class="kick" style="margin-top:28px">// ${esc(t("what"))}</div>
+      <div class="features">
+        ${[["01","f1","f1d"],["02","f2","f2d"],["03","f3","f3d"],["04","f4","f4d"],["05","f5","f5d"],["06","f6","f6d"]].map(([n, h, d]) =>
+          `<div class="feature"><div class="ico">[${n}]</div><h3>${esc(t(h))}</h3><p>${esc(t(d))}</p></div>`).join("")}
+      </div>
+      <section class="credit">
+        <div class="brand">${brandMark(44)}<div><div class="kick">${esc(t("credit_title"))}</div><h3>${esc(BRAND)}</h3></div></div>
+        <div class="grow"><div class="muted">${esc(t("credit_desc"))}</div>
+        <div class="team">team: <b>${esc(TEAM[0])}</b> &amp; <b>${esc(TEAM[1])}</b></div></div>
+      </section>`;
+    app.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+    document.getElementById("start-tour").onclick = startTour;
+    app.querySelectorAll("[data-count]").forEach((el) => countUp(el, +el.dataset.count));
+    typeWords(t("typed"));
+    reveal();
+  }
+
+  let typeTimer;
+  function typeWords(words) {
+    const el = document.getElementById("typed");
+    if (!el) return;
+    clearTimeout(typeTimer);
+    let w = 0, c = 0, deleting = false;
+    const tick = () => {
+      const word = words[w];
+      el.textContent = word.slice(0, c);
+      if (!deleting && c < word.length) { c++; typeTimer = setTimeout(tick, 70); }
+      else if (!deleting) { deleting = true; typeTimer = setTimeout(tick, 1400); }
+      else if (c > 0) { c--; typeTimer = setTimeout(tick, 35); }
+      else { deleting = false; w = (w + 1) % words.length; typeTimer = setTimeout(tick, 250); }
+    };
+    tick();
+  }
+
+  function viewLogin(error = "") {
+    app.innerHTML = `
+      <div class="term-win reveal">
+        <div class="term-bar"><i></i><i></i><i></i><span>devbook — login</span></div>
+        <div class="term-body">
+          <h2 class="term-title">${esc(t("login_title"))}<span class="caret"></span></h2>
+          <p class="term-sub">${esc(t("login_sub"))}</p>
+          <form id="f">
+            <div class="field"><span class="pr">${esc(t("email"))}:</span><input type="email" name="email" required value="ananya@demo.com" autocomplete="username"></div>
+            <div class="field"><span class="pr">${esc(t("password"))}:</span><input type="password" name="password" required value="demo123" autocomplete="current-password"></div>
+            <button class="btn" type="submit">&gt;_ ${esc(t("login_btn"))}</button>
+            <div class="status">${esc(error)}</div>
+          </form>
+          <div class="term-foot">${esc(t("login_demo"))}<br>${esc(t("new_here"))} <button data-go="register">${esc(t("create"))} →</button></div>
+        </div>
+      </div>`;
+    app.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+    document.getElementById("f").onsubmit = (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const u = state.users.find((x) => x.email === String(fd.get("email")).toLowerCase());
+      if (!u || u.password !== fd.get("password")) return viewLogin(t("invalid"));
+      state.currentUserId = u.id; toast(`${t("welcome")}, ${u.name.split(" ")[0]}!`); go("posts");
+    };
+    reveal();
+  }
+
+  function viewRegister(error = "") {
+    app.innerHTML = `
+      <div class="term-win reveal">
+        <div class="term-bar"><i></i><i></i><i></i><span>devbook — sign up</span></div>
+        <div class="term-body">
+          <h2 class="term-title">${esc(t("reg_title"))}<span class="caret"></span></h2>
+          <form id="f">
+            <div class="field"><span class="pr">${esc(t("name"))}:</span><input name="name" required minlength="2" maxlength="60" autocomplete="name"></div>
+            <div class="field"><span class="pr">${esc(t("email"))}:</span><input type="email" name="email" required autocomplete="email"></div>
+            <div class="field"><span class="pr">${esc(t("password"))}:</span><input type="password" name="password" required minlength="6" autocomplete="new-password" placeholder="${esc(t("pass_min"))}"></div>
+            <button class="btn" type="submit">&gt;_ ${esc(t("reg_btn"))}</button>
+            <div class="status">${esc(error)}</div>
+          </form>
+          <div class="term-foot">${esc(t("already"))} <button data-go="login">${esc(t("log_in"))} →</button></div>
+        </div>
+      </div>`;
+    app.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
+    document.getElementById("f").onsubmit = (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const email = String(fd.get("email")).trim().toLowerCase();
+      if (state.users.some((x) => x.email === email)) return viewRegister(t("exists"));
+      const u = { id: state.nextUserId++, name: String(fd.get("name")).trim(), email, password: String(fd.get("password")),
+        profile: { status: "", company: "", location: "", skills: [], bio: "", github: "", experience: [], education: [], projects: [] }, following: [], bookmarks: [] };
+      state.users.push(u); state.currentUserId = u.id;
+      toast(t("reg_ok")); go("dashboard");
+    };
+    reveal();
+  }
+
+  // ----- feed (shared by Feed and Saved) -----
+  function visiblePosts(user, saredOnly) {
+    let list = [...state.posts];
+    if (saredOnly) list = list.filter((p) => user.bookmarks.includes(p.id));
+    else if (feedTab === "following") list = list.filter((p) => user.following.includes(p.userId) || p.userId === user.id);
+    if (feedTag) list = list.filter((p) => postTags(p.text).includes(feedTag));
+    if (feedQuery) {
+      const q = feedQuery.toLowerCase();
+      list = list.filter((p) => p.text.toLowerCase().includes(q) || userById(p.userId).name.toLowerCase().includes(q));
+    }
+    if (feedSort === "top") list.sort((a, b) => b.likes.length - a.likes.length || b.date - a.date);
+    else list.sort((a, b) => b.date - a.date);
+    return list;
+  }
+  function drawList(user, savedOnly) {
+    const list = visiblePosts(user, savedOnly);
+    const box = document.getElementById("feed");
+    const tagLine = document.getElementById("tagline");
+    if (tagLine) tagLine.innerHTML = feedTag ? `<span class="chip on">${esc(feedTag)}</span> <button class="chip" id="clrtag">${esc(t("clear_filter"))} ×</button>` : "";
+    const clr = document.getElementById("clrtag"); if (clr) clr.onclick = () => { feedTag = null; drawList(user, savedOnly); };
+    const pillEl = document.getElementById("count");
+    if (pillEl) pillEl.textContent = `${list.length} ${t("posts_count")}`;
+    box.innerHTML = list.map((p) => postHTML(p, user)).join("") ||
+      `<div class="card empty">${esc(savedOnly ? t("empty_saved") : feedTab === "following" && !feedQuery && !feedTag ? t("empty_following") : t("no_posts"))}</div>`;
+    box.querySelectorAll("[data-like]").forEach((b) => b.onclick = () => toggleLike(+b.dataset.like, b));
+    box.querySelectorAll("[data-bm]").forEach((b) => b.onclick = () => toggleBookmark(+b.dataset.bm));
+    box.querySelectorAll("[data-share]").forEach((b) => b.onclick = () => toast(t("link_copied")));
+    box.querySelectorAll("[data-tag]").forEach((b) => b.onclick = () => { feedTag = b.dataset.tag; if (savedOnly) go("posts"); else drawList(user, false); });
+    box.querySelectorAll("[data-author]").forEach((b) => b.onclick = () => go("dev", +b.dataset.author));
+    box.querySelectorAll("[data-comment]").forEach((f) => f.onsubmit = (e) => {
+      e.preventDefault();
+      const text = new FormData(f).get("text").trim();
+      if (!text) return;
+      const p = state.posts.find((x) => x.id === +f.dataset.comment);
+      p.comments.push({ id: state.nextCommentId++, userId: user.id, text });
+      notify(p.userId, "comment", user.id, p.id);
+      toast(t("comment_ok")); render();
+    });
+    box.querySelectorAll("[data-delpost]").forEach((b) => b.onclick = () => {
+      state.posts = state.posts.filter((p) => p.id !== +b.dataset.delpost); toast(t("deleted")); render();
+    });
+    box.querySelectorAll("[data-delcomment]").forEach((b) => b.onclick = () => {
+      const [pid, cid] = b.dataset.delcomment.split(":").map(Number);
+      const p = state.posts.find((x) => x.id === pid);
+      if (p) p.comments = p.comments.filter((c) => c.id !== cid);
+      toast(t("deleted")); render();
+    });
+  }
+
+  function viewPosts(savedOnly = false) {
+    const user = me();
+    app.innerHTML = `
+      ${savedOnly ? "" : `
+      <div class="card hoverable">
+        <div class="kick">// new post</div>
+        <h2 style="margin-top:4px">${esc(t("share"))}</h2>
+        <form id="f">
+          <textarea name="text" id="ptext" placeholder="${esc(t("post_ph"))}" required maxlength="500"></textarea>
+          <div class="row" style="justify-content:space-between">
+            <label class="row" style="margin:0;cursor:pointer"><input type="checkbox" id="pcode" style="width:auto"> <span>${esc(t("code_block"))}</span></label>
+            <div class="row"><span class="muted" id="wc">0 / 500</span><button class="btn" type="submit">${esc(t("post_btn"))}</button></div>
+          </div>
+          <div id="codewrap" style="display:none"><label>code</label><textarea id="pcodetxt" placeholder="const x = 1;" style="font-family:var(--mono)"></textarea></div>
+        </form>
+      </div>`}
+      ${savedOnly ? `<div class="section-title"><h2>${esc(t("nav_saved"))}</h2><span class="pill" id="count"></span></div>` : `
+      <div class="section-title">
+        <div class="tabs" id="tabs">
+          <button data-tab="all" class="${feedTab === "all" ? "on" : ""}">${esc(t("feed_all"))}</button>
+          <button data-tab="following" class="${feedTab === "following" ? "on" : ""}">${esc(t("feed_following"))}</button>
+        </div>
+        <div class="row">
+          <div class="tabs" id="sorts">
+            <button data-sort="latest" class="${feedSort === "latest" ? "on" : ""}">${esc(t("sort_latest"))}</button>
+            <button data-sort="top" class="${feedSort === "top" ? "on" : ""}">${esc(t("sort_top"))}</button>
+          </div>
+          <span class="pill" id="count"></span>
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:10px"><input id="qs" class="search" placeholder="${esc(t("search_posts"))}" value="${esc(feedQuery)}"><div id="tagline" class="row"></div></div>`}
+      <div id="feed"></div>`;
+
+    if (!savedOnly) {
+      const ta = document.getElementById("ptext");
+      ta.oninput = () => document.getElementById("wc").textContent = `${ta.value.length} / 500`;
+      document.getElementById("pcode").onchange = (e) => document.getElementById("codewrap").style.display = e.target.checked ? "block" : "none";
+      document.getElementById("f").onsubmit = (e) => {
+        e.preventDefault();
+        const text = ta.value.trim();
+        if (!text) return;
+        const useCode = document.getElementById("pcode").checked;
+        const snippet = useCode ? document.getElementById("pcodetxt").value.trim() : "";
+        state.posts.unshift({ id: state.nextPostId++, userId: user.id, text, code: !!snippet, snippet, likes: [], comments: [], date: Date.now() });
+        toast(t("post_ok")); pendingFocus = "newest"; render();
+      };
+      document.getElementById("tabs").querySelectorAll("button").forEach((b) => b.onclick = () => { feedTab = b.dataset.tab; feedTag = null; render(); });
+      document.getElementById("sorts").querySelectorAll("button").forEach((b) => b.onclick = () => { feedSort = b.dataset.sort; render(); });
+      const qs = document.getElementById("qs");
+      qs.oninput = () => { feedQuery = qs.value.trim(); drawList(user, false); };
+    }
+    drawList(user, savedOnly);
+    if (pendingFocus === "newest") { const first = document.querySelector("#feed .card"); first && first.classList.add("pulse"); pendingFocus = null; }
+    reveal();
+  }
+
+  function postHTML(p, user) {
+    const author = userById(p.userId);
+    const liked = user && p.likes.includes(user.id);
+    const saved = user && user.bookmarks.includes(p.id);
+    const nC = p.comments.length;
+    const tags = postTags(p.text);
+    const body = p.text.split(/(#[\p{L}\p{N}_]+)/u).map((part) => /^#/.test(part) ? `<button class="tag" data-tag="${esc(part.toLowerCase())}">${esc(part)}</button>` : esc(part)).join("");
+    return `
+      <div class="card hoverable">
+        <div class="row">
+          <span class="avatar" style="cursor:pointer" data-author="${author.id}">${initials(author.name)}</span>
+          <div class="grow"><strong style="cursor:pointer" data-author="${author.id}">${esc(author.name)}</strong><div class="muted">${esc(author.profile.status || "")} · ${timeAgo(p.date)}</div></div>
+          ${user && user.id === p.userId ? `<button class="btn small danger" data-delpost="${p.id}">${esc(t("delete"))}</button>` : ""}
+        </div>
+        <p class="post-text">${body}</p>
+        ${p.code && p.snippet ? `<pre class="codeblk">${esc(p.snippet)}</pre>` : ""}
+        <div class="row">
+          <button class="btn small ghost like-btn ${liked ? "liked" : ""}" data-like="${p.id}" ${user ? "" : "disabled"}>${liked ? "♥" : "♡"} ${p.likes.length}</button>
+          <button class="btn small ghost" data-bm="${p.id}" ${user ? "" : "disabled"}>${saved ? "🔖 " + esc(t("bookmarked")) : "🔖 " + esc(t("bookmark"))}</button>
+          <button class="btn small ghost" data-share="${p.id}">↗ ${esc(t("share_btn"))}</button>
+          <span class="muted">${nC} ${esc(nC === 1 ? t("comment") : t("comments"))}</span>
+          ${user ? "" : `<span class="muted">${esc(t("login_like"))}</span>`}
+        </div>
+        ${p.comments.map((c) => `<div class="item"><div class="grow"><b>${esc(userById(c.userId).name)}</b> · ${esc(c.text)}</div>
+          ${user && user.id === c.userId ? `<button class="btn small ghost" data-delcomment="${p.id}:${c.id}">${esc(t("delete"))}</button>` : ""}</div>`).join("")}
+        ${user ? `<form data-comment="${p.id}" class="row" style="margin-top:10px">
+          <input name="text" placeholder="${esc(t("comment_ph"))}" required maxlength="200" class="grow">
+          <button class="btn small ghost" type="submit">${esc(t("reply"))}</button></form>` : ""}
+      </div>`;
+  }
+
+  function toggleLike(postId, btn) {
+    const user = me(); const p = state.posts.find((x) => x.id === postId);
+    const i = p.likes.indexOf(user.id);
+    if (i >= 0) p.likes.splice(i, 1); else { p.likes.push(user.id); toast(t("liked")); notify(p.userId, "like", user.id, p.id); }
+    if (btn) btn.classList.add("bump");
+    setTimeout(render, 180);
+  }
+  function toggleBookmark(postId) {
+    const user = me();
+    const i = user.bookmarks.indexOf(postId);
+    if (i >= 0) { user.bookmarks.splice(i, 1); toast(t("unbookmark_ok")); }
+    else { user.bookmarks.push(postId); toast(t("bookmark_ok")); }
+    render();
+  }
+  function toggleFollow(targetId) {
+    const user = me();
+    if (!user) { toast(t("login_first")); return go("login"); }
+    const i = user.following.indexOf(targetId);
+    if (i >= 0) { user.following.splice(i, 1); toast(t("unfollowed_ok")); }
+    else { user.following.push(targetId); toast(t("followed_ok")); notify(targetId, "follow", user.id, 0); }
+    render();
+  }
+  const followersOf = (id) => state.users.filter((u) => u.following.includes(id)).length;
+
+  // ----- developers directory -----
+  function viewDevelopers() {
+    const user = me();
+    const allSkills = [...new Set(state.users.flatMap((u) => u.profile.skills))].sort();
+    let skillFilter = null, sort = "name";
+    app.innerHTML = `
+      <div class="section-title">
+        <div><div class="kick">// directory</div><h2 style="margin:0">${esc(t("devs"))}</h2></div>
+        <div class="row"><input id="q" class="search" placeholder="${esc(t("search_ph"))}"><span class="pill" id="cnt"></span></div>
+      </div>
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <div class="chips" id="skillchips"></div>
+        <div class="tabs" id="dsort"><button data-s="name" class="on">${esc(t("sort_name"))}</button><button data-s="city">${esc(t("sort_city"))}</button></div>
+      </div>
+      <div class="grid" id="grid"></div>`;
+    const drawChips = () => {
+      document.getElementById("skillchips").innerHTML = [`<button class="chip ${!skillFilter ? "on" : ""}" data-k="">${esc(t("all_skills"))}</button>`]
+        .concat(allSkills.map((s) => `<button class="chip ${skillFilter === s ? "on" : ""}" data-k="${esc(s)}">${esc(s)}</button>`)).join("");
+      document.querySelectorAll("#skillchips .chip").forEach((c) => c.onclick = () => { skillFilter = c.dataset.k || null; drawChips(); draw(); });
+    };
+    const draw = () => {
+      const q = document.getElementById("q").value.trim().toLowerCase();
+      let list = state.users.filter((u) => {
+        const pr = u.profile;
+        const hay = [u.name, pr.location, pr.company, pr.status, ...pr.skills, ...pr.education.map((e) => e.school)].join(" ").toLowerCase();
+        return (!q || hay.includes(q)) && (!skillFilter || pr.skills.includes(skillFilter));
+      });
+      list.sort((a, b) => sort === "city" ? a.profile.location.localeCompare(b.profile.location) : a.name.localeCompare(b.name));
+      document.getElementById("cnt").textContent = `${list.length} / ${state.users.length} ${t("members")}`;
+      document.getElementById("grid").innerHTML = list.map((u) => {
+        const pr = u.profile;
+        const isMe = user && user.id === u.id;
+        const isFollowing = user && user.following.includes(u.id);
+        return `<div class="card dev-card hoverable">
+          <div class="row"><span class="avatar" style="cursor:pointer" data-open="${u.id}">${initials(u.name)}</span>
+            <div class="grow" style="cursor:pointer" data-open="${u.id}"><strong>${esc(u.name)}${isMe ? ` <span class="pill">${esc(t("you"))}</span>` : ""}</strong>
+            <div class="muted">${esc(pr.status || t("member"))}${pr.location ? " · " + esc(pr.location) : ""}</div></div></div>
+          <p class="bio">${esc(pr.bio || t("no_bio"))}</p>
+          <div>${skillList(pr.skills)}</div>
+          <div class="row" style="margin-top:10px">
+            <span class="muted">${followersOf(u.id)} ${esc(t("followers"))}</span>
+            ${isMe ? "" : `<button class="btn small ${isFollowing ? "ghost" : ""}" data-follow="${u.id}">${esc(isFollowing ? t("following_btn") : t("follow"))}</button>`}
+            <button class="btn small ghost" data-open="${u.id}" style="margin-left:auto">${esc(t("view_profile"))}</button>
+          </div>
+        </div>`;
+      }).join("") || `<div class="card empty">${esc(t("no_match"))} "${esc(q)}".</div>`;
+      document.querySelectorAll("#grid [data-open]").forEach((el) => el.onclick = () => go("dev", +el.dataset.open));
+      document.querySelectorAll("#grid [data-follow]").forEach((el) => el.onclick = () => toggleFollow(+el.dataset.follow));
+    };
+    document.getElementById("q").oninput = draw;
+    document.getElementById("dsort").querySelectorAll("button").forEach((b) => b.onclick = () => {
+      sort = b.dataset.s;
+      document.getElementById("dsort").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      draw();
+    });
+    drawChips(); draw();
+    reveal();
+  }
+
+  // ----- public profile page -----
+  function viewProfile(id) {
+    const u = state.users.find((x) => x.id === id);
+    const user = me();
+    if (!u) { app.innerHTML = `<div class="card empty">${esc(t("not_found"))}</div>`; return reveal(); }
+    const pr = u.profile;
+    const isMe = user && user.id === u.id;
+    const isFollowing = user && user.following.includes(u.id);
+    const theirPosts = state.posts.filter((p) => p.userId === u.id);
+    const totalLikes = theirPosts.reduce((a, p) => a + p.likes.length, 0);
+    app.innerHTML = `
+      <div><button class="btn small ghost" data-back="1">${esc(t("back"))}</button></div>
+      <section class="card" style="margin-top:12px">
+        <div class="row" style="align-items:flex-start">
+          <span class="avatar lg">${initials(u.name)}</span>
+          <div class="grow">
+            <div class="kick">// ${esc((pr.status || "member").toLowerCase())} · ${esc(pr.location || "")}</div>
+            <h2 style="margin:4px 0">${esc(u.name)}</h2>
+            <div class="muted">${esc(pr.company || pr.education[0]?.school || "")}</div>
+            <p style="margin:10px 0 0">${esc(pr.bio || t("no_bio"))}</p>
+          </div>
+          ${isMe ? "" : `<button class="btn ${isFollowing ? "ghost" : ""}" data-follow="${u.id}">${esc(isFollowing ? t("following_btn") : t("follow"))}</button>`}
+        </div>
+        <div class="stat-row">
+          <div class="mini"><b>${followersOf(u.id)}</b><span>${esc(t("followers"))}</span></div>
+          <div class="mini"><b>${u.following.length}</b><span>${esc(t("following_count"))}</span></div>
+          <div class="mini"><b>${totalLikes}</b><span>${esc(t("stat_likes"))}</span></div>
+        </div>
+        <div style="margin-top:12px">${skillList(pr.skills)}</div>
+        ${pr.github ? `<p style="margin:10px 0 0"><a href="${esc(pr.github)}" target="_blank" rel="noopener" style="color:var(--a);font-family:var(--mono);font-size:13px">${esc(t("github"))} →</a></p>` : ""}
+      </section>
+      <div class="grid" style="grid-template-columns: 1fr 1fr; align-items:start">
+        <section class="card">
+          <h2>${esc(t("projects"))}</h2>
+          ${pr.projects.map((p) => `<div class="proj"><b>${esc(p.title)}</b><div class="muted" style="margin:4px 0">${esc(p.tech)}</div>${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.link)}</a>` : ""}</div>`).join("") || `<div class="muted">${esc(t("no_projects"))}</div>`}
+        </section>
+        <section class="card">
+          <h2>${esc(t("experience"))} & ${esc(t("education"))}</h2>
+          ${pr.experience.map((e) => `<div class="item"><div class="grow"><b>${esc(e.title)}</b> · ${esc(e.company)} · ${esc(e.from)}</div></div>`).join("")}
+          ${pr.education.map((e) => `<div class="item"><div class="grow"><b>${esc(e.degree)}</b>, ${esc(e.school)} · ${esc(e.from)}–${esc(e.to)}</div></div>`).join("")}
+          ${!pr.experience.length && !pr.education.length ? `<div class="muted">${esc(t("no_exp"))}</div>` : ""}
+        </section>
+      </div>
+      <div class="section-title" style="margin-top:6px"><h2>${esc(t("recent_posts"))}</h2><span class="pill">${theirPosts.length}</span></div>
+      <div id="feed">${theirPosts.map((p) => postHTML(p, user)).join("") || `<div class="card empty">${esc(t("no_user_posts"))}</div>`}</div>`;
+    app.querySelector("[data-back]").onclick = () => go("developers");
+    app.querySelectorAll("[data-follow]").forEach((b) => b.onclick = () => toggleFollow(+b.dataset.follow));
+    const feed = document.getElementById("feed");
+    feed.querySelectorAll("[data-like]").forEach((b) => b.onclick = () => toggleLike(+b.dataset.like, b));
+    feed.querySelectorAll("[data-bm]").forEach((b) => b.onclick = () => toggleBookmark(+b.dataset.bm));
+    feed.querySelectorAll("[data-share]").forEach((b) => b.onclick = () => toast(t("link_copied")));
+    feed.querySelectorAll("[data-tag]").forEach((b) => b.onclick = () => { feedTag = b.dataset.tag; feedTab = "all"; go("posts"); });
+    feed.querySelectorAll("[data-author]").forEach((b) => b.onclick = () => go("dev", +b.dataset.author));
+    reveal();
+  }
+
+  // ----- notifications -----
+  function viewNotifs() {
+    const user = me();
+    const mine = state.notifs.filter((n) => n.to === user.id);
+    const label = { like: t("n_like"), comment: t("n_comment"), follow: t("n_follow") };
+    const icon = { like: "♥ like", comment: "💬 cmt", follow: "+ follow" };
+    app.innerHTML = `
+      <div class="section-title"><div><div class="kick">// activity</div><h2 style="margin:0">${esc(t("notifications"))}</h2></div>
+        <button class="btn small ghost" id="markall">${esc(t("mark_read"))}</button></div>
+      <section class="card">${mine.map((n) => {
+        const from = userById(n.from);
+        return `<div class="notif ${n.read ? "" : "unread"}">
+          <span class="dot ${n.read ? "off" : ""}"></span>
+          <span class="ico">${esc(icon[n.type])}</span>
+          <div class="grow"><b>${esc(from.name)}</b> ${esc(label[n.type])}${n.postId ? ` <span class="muted">· #${n.postId}</span>` : ""}
+          <div class="muted">${timeAgo(n.date)}</div></div>
+          ${n.type === "follow" && !user.following.includes(from.id) ? `<button class="btn small ghost" data-fb="${from.id}">${esc(t("follow"))}</button>` : ""}
+        </div>`; }).join("") || `<div class="empty-note">${esc(t("no_notifs"))}</div>`}
+      </section>`;
+    document.getElementById("markall").onclick = () => { mine.forEach((n) => n.read = true); render(); };
+    app.querySelectorAll("[data-fb]").forEach((b) => b.onclick = () => toggleFollow(+b.dataset.fb));
+    reveal();
+  }
+
+  // ----- dashboard -----
+  function viewDashboard() {
+    const user = me();
+    const pr = user.profile;
+    const { pct, checks } = completeness(pr);
+    const labels = [t("status"), t("company"), t("location"), t("skills").split(" (")[0], t("bio"), "GitHub", t("experience"), t("education")];
+    const myPosts = state.posts.filter((p) => p.userId === user.id);
+    const likesReceived = myPosts.reduce((a, p) => a + p.likes.length, 0);
+    const commentsReceived = myPosts.reduce((a, p) => a + p.comments.length, 0);
+    const maxLikes = Math.max(1, ...myPosts.map((p) => p.likes.length));
+
+    app.innerHTML = `
+      <section class="dash-hero">
+        <div class="row" style="position:relative">
+          <div class="ring" style="--pct:${pct}%"><div class="ring-inner">${initials(user.name)}</div></div>
+          <div class="grow">
+            <div class="kick">// ${esc(t("nav_dash").toLowerCase())}</div>
+            <h2>${esc(t("hi"))}, ${esc(user.name.split(" ")[0])}</h2>
+            <div class="muted">${esc(user.email)} · ${followersOf(user.id)} ${esc(t("followers"))} · ${user.following.length} ${esc(t("following_count"))}</div>
+            <div style="margin-top:8px">${pr.skills.slice(0, 5).map((s) => `<span class="tag" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)">${esc(s)}</span>`).join("") || `<span class="muted">${esc(t("add_skills"))}</span>`}</div>
+          </div>
+        </div>
+        <div class="mini-stats">
+          <div class="mini"><b data-count="${myPosts.length}">0</b><span>${esc(t("posts_count"))}</span></div>
+          <div class="mini"><b data-count="${likesReceived}">0</b><span>${esc(t("stat_likes"))}</span></div>
+          <div class="mini"><b data-count="${commentsReceived}">0</b><span>${esc(t("stat_comments"))}</span></div>
+        </div>
+      </section>
+      <div class="dash-grid">
+        <div>
+          <div class="card hoverable">
+            <div class="section-title" style="margin-bottom:6px"><h2 style="margin:0">${esc(t("strength"))}</h2><span class="pill" id="pctlabel">0%</span></div>
+            <div class="progress"><i id="pbar" data-w="${pct}"></i></div>
+            <div class="checklist">${labels.map((l, i) => `<div class="check ${checks[i] ? "done" : ""}"><span class="dot">${checks[i] ? "✓" : ""}</span>${esc(l)}</div>`).join("")}</div>
+          </div>
+          <div class="card hoverable">
+            <h2>${esc(t("engagement"))}</h2>
+            ${myPosts.length ? `<div class="bars">${myPosts.slice(0, 6).map((p) => `<div data-h="${Math.max(8, Math.round((p.likes.length / maxLikes) * 100))}"><span>${p.likes.length}</span><small>${esc(p.text.slice(0, 14))}…</small></div>`).join("")}</div><div style="height:26px"></div>` : `<div class="muted">${esc(t("post_hint"))}</div>`}
+          </div>
+          <div class="card">
+            <h2>${esc(t("edit"))}</h2>
+            <form id="f">
+              <div class="row"><div class="grow"><label>${esc(t("status"))}</label><input name="status" value="${esc(pr.status)}" placeholder="${esc(t("status_ph"))}"></div>
+              <div class="grow"><label>${esc(t("company"))}</label><input name="company" value="${esc(pr.company)}"></div></div>
+              <label>${esc(t("location"))}</label><input name="location" value="${esc(pr.location)}">
+              <label>${esc(t("skills"))}</label><input name="skills" value="${esc(pr.skills.join(", "))}" required>
+              <label>${esc(t("bio"))}</label><textarea name="bio" maxlength="300">${esc(pr.bio)}</textarea>
+              <label>GitHub URL</label><input type="url" name="github" value="${esc(pr.github)}" placeholder="https://github.com/yourname">
+              <button class="btn" type="submit">${esc(t("save"))}</button>
+              <div class="error" id="perr"></div>
+            </form>
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h2>${esc(t("projects"))}</h2>
+            <form id="pj">
+              <input name="title" placeholder="${esc(t("project_title"))}" required>
+              <label>${esc(t("project_tech"))}</label><input name="tech" placeholder="React, Node.js">
+              <label>${esc(t("project_link"))}</label><input name="link" placeholder="https://">
+              <button class="btn small" type="submit">${esc(t("add_project"))}</button>
+            </form>
+            <div style="margin-top:8px">${pr.projects.map((p, i) => `<div class="item"><div class="grow"><b>${esc(p.title)}</b><div class="muted">${esc(p.tech)}</div></div><button class="btn small ghost" data-delpj="${i}">${esc(t("delete"))}</button></div>`).join("") || `<div class="muted">${esc(t("no_projects"))}</div>`}</div>
+          </div>
+          <div class="card">
+            <h2>${esc(t("experience"))}</h2>
+            <form id="x" class="row">
+              <input name="title" placeholder="${esc(t("role"))}" required class="grow">
+              <input name="company" placeholder="${esc(t("company_ph"))}" required class="grow">
+              <input name="from" placeholder="${esc(t("year"))}" required style="max-width:110px">
+              <button class="btn small" type="submit">${esc(t("add"))}</button>
+            </form>
+            <div style="margin-top:10px">${pr.experience.map((e, i) => `<div class="item"><div class="grow"><b>${esc(e.title)}</b> · ${esc(e.company)} · ${esc(e.from)}</div><button class="btn small ghost" data-delexp="${i}">${esc(t("delete"))}</button></div>`).join("") || `<div class="muted">${esc(t("no_exp"))}</div>`}</div>
+          </div>
+          <div class="card">
+            <h2>${esc(t("education"))}</h2>
+            <form id="ed">
+              <input name="school" placeholder="${esc(t("school"))}" required>
+              <div class="row"><input name="degree" placeholder="${esc(t("degree"))}" required class="grow">
+              <input name="from" placeholder="${esc(t("from"))}" required style="max-width:100px">
+              <input name="to" placeholder="${esc(t("to"))}" required style="max-width:100px"></div>
+              <button class="btn small" type="submit">${esc(t("add_edu"))}</button>
+            </form>
+            <div style="margin-top:10px">${pr.education.map((e, i) => `<div class="item"><div class="grow"><b>${esc(e.degree)}</b>, ${esc(e.school)} · ${esc(e.from)} – ${esc(e.to)}</div><button class="btn small ghost" data-deledu="${i}">${esc(t("delete"))}</button></div>`).join("") || `<div class="muted">${esc(t("no_edu"))}</div>`}</div>
+          </div>
+          <div class="card">
+            <h2>${esc(t("account"))}</h2>
+            <p class="muted">${esc(t("account_note"))}</p>
+            <button class="btn danger" id="del">${esc(t("delete_acc"))}</button>
+          </div>
+        </div>
+      </div>`;
+
+    document.getElementById("f").onsubmit = (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const skills = String(fd.get("skills")).split(",").map((s) => s.trim()).filter(Boolean);
+      if (!skills.length) { document.getElementById("perr").textContent = t("skill_err"); return; }
+      Object.assign(pr, { status: fd.get("status").trim(), company: fd.get("company").trim(), location: fd.get("location").trim(),
+        skills, bio: fd.get("bio").trim(), github: fd.get("github").trim() });
+      toast(t("profile_ok")); render();
+    };
+    document.getElementById("pj").onsubmit = (e) => {
+      e.preventDefault(); const fd = new FormData(e.target);
+      pr.projects.push({ title: fd.get("title").trim(), tech: fd.get("tech").trim(), link: fd.get("link").trim() });
+      toast(t("project_ok")); render();
+    };
+    document.getElementById("x").onsubmit = (e) => {
+      e.preventDefault(); const fd = new FormData(e.target);
+      pr.experience.push({ title: fd.get("title").trim(), company: fd.get("company").trim(), from: fd.get("from").trim() });
+      toast(t("exp_ok")); render();
+    };
+    document.getElementById("ed").onsubmit = (e) => {
+      e.preventDefault(); const fd = new FormData(e.target);
+      pr.education.push({ school: fd.get("school").trim(), degree: fd.get("degree").trim(), from: fd.get("from").trim(), to: fd.get("to").trim() });
+      toast(t("edu_ok")); render();
+    };
+    app.querySelectorAll("[data-delpj]").forEach((b) => b.onclick = () => { pr.projects.splice(+b.dataset.delpj, 1); toast(t("project_removed")); render(); });
+    app.querySelectorAll("[data-delexp]").forEach((b) => b.onclick = () => { pr.experience.splice(+b.dataset.delexp, 1); toast(t("exp_removed")); render(); });
+    app.querySelectorAll("[data-deledu]").forEach((b) => b.onclick = () => { pr.education.splice(+b.dataset.deledu, 1); toast(t("edu_removed")); render(); });
+
+    let armed = false;
+    document.getElementById("del").onclick = (e) => {
+      if (!armed) {
+        armed = true; e.target.textContent = t("confirm");
+        setTimeout(() => { armed = false; if (e.target) e.target.textContent = t("delete_acc"); }, 4000);
+        return;
+      }
+      state.users = state.users.filter((u) => u.id !== user.id);
+      state.users.forEach((u) => u.following = u.following.filter((id) => id !== user.id));
+      state.posts = state.posts.filter((p) => p.userId !== user.id);
+      state.posts.forEach((p) => { p.likes = p.likes.filter((id) => id !== user.id); p.comments = p.comments.filter((c) => c.userId !== user.id); });
+      state.notifs = state.notifs.filter((n) => n.to !== user.id && n.from !== user.id);
+      state.currentUserId = null; toast(t("deleted_acc")); go("home");
+    };
+
+    reveal();
+    requestAnimationFrame(() => {
+      app.querySelectorAll("[data-count]").forEach((el) => countUp(el, +el.dataset.count));
+      const bar = document.getElementById("pbar");
+      if (bar) setTimeout(() => { bar.style.width = bar.dataset.w + "%"; }, 200);
+      const lbl = document.getElementById("pctlabel");
+      const t0 = performance.now();
+      const run = (now) => { const p = Math.min(1, (now - t0) / 1200); lbl.textContent = Math.round(pct * (1 - Math.pow(1 - p, 3))) + "%"; if (p < 1) requestAnimationFrame(run); };
+      requestAnimationFrame(run);
+      app.querySelectorAll(".bars > div").forEach((d, i) => setTimeout(() => { d.style.height = d.dataset.h + "%"; }, 250 + i * 90));
+    });
+  }
+
+  // ----- settings -----
+  function viewSettings() {
+    const seg = (key, options) => `<div class="seg">${options.map(([v, label]) =>
+      `<button data-set="${key}" data-val="${v}" class="${String(settings[key]) === String(v) ? "on" : ""}">${esc(label)}</button>`).join("")}</div>`;
+    const swatches = Object.keys(ACCENTS).map((k) =>
+      `<button class="swatch ${settings.accent === k ? "on" : ""}" data-accent="${k}" style="--c:linear-gradient(135deg,${ACCENTS[k][0]},${ACCENTS[k][1]})" aria-label="${k}"></button>`).join("");
+    app.innerHTML = `
+      <div class="section-title"><div><div class="kick">// preferences</div><h2 style="margin:0">${esc(t("settings"))}</h2></div><span class="pill">${esc(t("setting_pill"))}</span></div>
+      <div class="card">
+        <h2 style="font-size:16px">${esc(t("appearance"))}</h2>
+        <div class="opt"><div><div class="t">${esc(t("theme"))}</div><div class="muted">${esc(t("theme_d"))}</div></div>
+          ${seg("theme", [["system", t("sys")], ["light", t("light")], ["dark", t("dark")]])}</div>
+        <div class="opt"><div><div class="t">${esc(t("accent"))}</div><div class="muted">${esc(t("accent_d"))}</div></div>
+          <div class="swatches">${swatches}</div></div>
+        <div class="opt"><div><div class="t">${esc(t("text_size"))}</div><div class="muted">${esc(t("current"))}: ${settings.fontSize}px</div></div>
+          ${seg("fontSize", [[14, t("small")], [16, t("medium")], [18, t("large")]])}</div>
+        <div class="opt"><div><div class="t">${esc(t("language"))}</div><div class="muted">${esc(t("language_d"))}</div></div>
+          ${seg("lang", [["en", "English"], ["hi", "हिंदी"]])}</div>
+      </div>
+      <div class="card">
+        <h2 style="font-size:16px">${esc(t("motion"))}</h2>
+        <div class="opt"><div><div class="t">${esc(t("anim"))}</div><div class="muted">${esc(t("anim_d"))}</div></div>
+          <button class="switch ${settings.motion ? "on" : ""}" data-toggle="motion" aria-label="${esc(t("anim"))}"></button></div>
+        <div class="opt"><div><div class="t">${esc(t("intro"))}</div><div class="muted">${esc(t("intro_d"))}</div></div>
+          <button class="switch ${settings.intro ? "on" : ""}" data-toggle="intro" aria-label="${esc(t("intro"))}"></button></div>
+      </div>
+      <div class="card">
+        <h2 style="font-size:16px">${esc(t("data"))}</h2>
+        <div class="opt"><div><div class="t">${esc(t("demo"))}</div><div class="muted">${esc(t("demo_d"))}</div></div>
+          <button class="btn ghost" id="reset2">${esc(t("reset"))}</button></div>
+      </div>
+      <section class="credit">
+        <div class="brand">${brandMark(44)}<div><div class="kick">${esc(t("credit_title"))}</div><h3>${esc(BRAND)}</h3></div></div>
+        <div class="grow"><div class="team">team: <b>${esc(TEAM[0])}</b> &amp; <b>${esc(TEAM[1])}</b></div></div>
+      </section>`;
+    app.querySelectorAll("[data-set]").forEach((b) => b.onclick = () => {
+      const k = b.dataset.set;
+      settings[k] = k === "fontSize" ? Number(b.dataset.val) : b.dataset.val;
+      saveSettings(); applySettings(); toast(t("setting_ok")); render();
+    });
+    app.querySelectorAll("[data-accent]").forEach((b) => b.onclick = () => { settings.accent = b.dataset.accent; saveSettings(); applySettings(); toast(t("accent_ok")); render(); });
+    app.querySelectorAll("[data-toggle]").forEach((b) => b.onclick = () => {
+      const k = b.dataset.toggle; settings[k] = !settings[k];
+      saveSettings(); applySettings(); toast(settings[k] ? t("on") : t("off")); render();
+    });
+    document.getElementById("reset2").onclick = () => { resetDemo(); };
+    reveal();
+  }
+  function resetDemo() { state = buildDemo(); save(); toast(t("reset_ok")); go("home"); }
+
+  // ================= COMMAND PALETTE =================
+  const pal = document.getElementById("pal");
+  const palq = document.getElementById("palq");
+  const pallist = document.getElementById("pallist");
+  let palItems = [], palSel = 0;
+  function palCommands() {
+    const user = me();
+    const cmds = [];
+    const go_ = (r, label) => cmds.push({ label: `${t("cmd_go")} ${label}`, run: () => go(r) });
+    if (user) {
+      go_("posts", t("nav_feed")); go_("saved", t("nav_saved")); go_("developers", t("nav_dev")); go_("notifs", t("nav_alerts")); go_("dashboard", t("nav_dash"));
+      cmds.push({ label: t("cmd_new_post"), run: () => { go("posts"); setTimeout(() => document.getElementById("ptext")?.focus(), 150); } });
+      cmds.push({ label: t("cmd_profile"), run: () => go("dev", user.id) });
+      cmds.push({ label: t("cmd_logout"), run: () => { state.currentUserId = null; go("home"); } });
+    } else {
+      go_("home", t("nav_home")); go_("developers", t("nav_dev")); go_("login", t("nav_login")); go_("register", t("nav_signup"));
+    }
+    go_("settings", t("nav_settings"));
+    cmds.push({ label: t("cmd_theme"), run: () => { settings.theme = (document.documentElement.dataset.theme === "dark") ? "light" : "dark"; saveSettings(); applySettings(); render(); } });
+    cmds.push({ label: t("cmd_lang"), run: () => { settings.lang = settings.lang === "en" ? "hi" : "en"; saveSettings(); applySettings(); render(); } });
+    cmds.push({ label: t("cmd_reset"), run: () => resetDemo() });
+    return cmds;
+  }
+  function drawPal() {
+    const q = palq.value.trim().toLowerCase();
+    palItems = palCommands().filter((c) => !q || c.label.toLowerCase().includes(q));
+    if (palSel >= palItems.length) palSel = 0;
+    pallist.innerHTML = palItems.map((c, i) => `<div class="pal-item ${i === palSel ? "sel" : ""}" data-i="${i}"><span>${esc(c.label)}</span><small>↵</small></div>`).join("") || `<div class="pal-item"><span>—</span></div>`;
+    pallist.querySelectorAll(".pal-item[data-i]").forEach((el) => el.onclick = () => runPal(+el.dataset.i));
+  }
+  function runPal(i) { const c = palItems[i]; closePalette(); if (c) c.run(); }
+  function openPalette() { pal.classList.add("open"); palq.value = ""; palSel = 0; drawPal(); setTimeout(() => palq.focus(), 30); }
+  function closePalette() { pal.classList.remove("open"); }
+  palq.oninput = () => { palSel = 0; drawPal(); };
+  palq.onkeydown = (e) => {
+    if (e.key === "ArrowDown") { palSel = Math.min(palSel + 1, palItems.length - 1); drawPal(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { palSel = Math.max(palSel - 1, 0); drawPal(); e.preventDefault(); }
+    else if (e.key === "Enter") { runPal(palSel); }
+    else if (e.key === "Escape") closePalette();
+  };
+  pal.onclick = (e) => { if (e.target === pal) closePalette(); };
+  document.getElementById("openpal").onclick = openPalette;
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); pal.classList.contains("open") ? closePalette() : openPalette(); }
+    else if (e.key === "/" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName) && !pal.classList.contains("open")) { e.preventDefault(); openPalette(); }
+  });
+
+  // ================= GUIDED TOUR =================
+  const tourSteps = [
+    { key: "tour_1", run: () => { state.currentUserId = 1; go("posts"); } },
+    { key: "tour_2", run: () => { feedTab = "all"; feedTag = null; go("posts"); } },
+    { key: "tour_3", run: () => go("dev", 2) },
+    { key: "tour_4", run: () => go("notifs") },
+    { key: "tour_5", run: () => go("dashboard") },
+    { key: "tour_6", run: () => { state.currentUserId = null; go("settings"); } },
+  ];
+  let tourIdx = 0;
+  const tourEl = document.getElementById("tour");
+  function showTour() {
+    const s = tourSteps[tourIdx];
+    document.getElementById("tour-step").textContent = `${t("step")} ${tourIdx + 1} ${t("of")} ${tourSteps.length}`;
+    document.getElementById("tour-msg").textContent = t(s.key);
+    document.getElementById("tour-next").textContent = tourIdx === tourSteps.length - 1 ? t("finish") : t("next");
+    document.getElementById("tour-skip").textContent = t("stop");
+    s.run();
+    tourEl.classList.add("show");
+  }
+  function startTour() { tourIdx = 0; showTour(); }
+  function stopTour() { tourEl.classList.remove("show"); state.currentUserId = null; go("home"); }
+  document.getElementById("tour-next").onclick = () => { if (tourIdx >= tourSteps.length - 1) return stopTour(); tourIdx++; showTour(); };
+  document.getElementById("tour-skip").onclick = stopTour;
+  document.getElementById("reset").onclick = resetDemo;
+  document.getElementById("home-logo").onclick = () => go("home");
+
+  // ================= INTRO =================
+  const splash = document.getElementById("splash");
+  const hideSplash = () => splash.classList.add("hide");
+  document.getElementById("skip").onclick = hideSplash;
+  splash.onclick = (e) => { if (e.target.id !== "skip") hideSplash(); };
+  if (!settings.intro || !settings.motion) splash.style.display = "none";
+  else setTimeout(hideSplash, 5000);
+
+  // ================= RENDER =================
+  function render() {
+    save();
+    renderNav();
+    const user = me();
+    const needsLogin = ["posts", "saved", "dashboard", "notifs"];
+    if (needsLogin.includes(route) && !user) return viewLogin();
+    if (route === "home") return viewHome();
+    if (route === "login") return viewLogin();
+    if (route === "register") return viewRegister();
+    if (route === "developers") return viewDevelopers();
+    if (route === "dev") return viewProfile(routeArg);
+    if (route === "settings") return viewSettings();
+    if (route === "notifs") return viewNotifs();
+    if (route === "saved") return viewPosts(true);
+    if (route === "posts") return viewPosts(false);
+    if (route === "dashboard") return viewDashboard();
+    viewHome();
+  }
+
+  state = load();
+  state.users.forEach((u) => {
+    u.profile.education = u.profile.education || [];
+    u.profile.experience = u.profile.experience || [];
+    u.profile.projects = u.profile.projects || [];
+    u.following = u.following || [];
+    u.bookmarks = u.bookmarks || [];
+  });
+  state.notifs = state.notifs || [];
+  state.nextNotifId = state.nextNotifId || (Math.max(0, ...state.notifs.map((n) => n.id)) + 1);
+  state.nextCommentId = state.nextCommentId || 5000;
+  state.nextPostId = state.nextPostId || (Math.max(0, ...state.posts.map((p) => p.id)) + 1);
+  state.nextUserId = state.nextUserId || (Math.max(0, ...state.users.map((u) => u.id)) + 1);
+  state.posts.forEach((p) => { p.comments.forEach((c) => { if (!c.id) c.id = state.nextCommentId++; }); p.snippet = p.snippet || ""; });
+  render();
+})();
+</script>
+</body>
+</html>
